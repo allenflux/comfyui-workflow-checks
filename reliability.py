@@ -249,6 +249,131 @@ def recovery(index, ref, seed):
     return case, graph
 
 
+def _combo_options(info, node_name, field):
+    req = info.get(node_name, {}).get("input", {}).get("required", {}).get(field)
+    if not req:
+        return []
+    if isinstance(req[0], list):
+        return req[0]
+    if req[0] == "COMBO" and len(req) > 1 and isinstance(req[1], dict):
+        return req[1].get("options", [])
+    return []
+
+
+def _pick_model(options, preferences):
+    if not options:
+        return None
+    opt_set = set(options)
+    for pref in preferences:
+        if pref in opt_set:
+            return pref
+    lower_opts = [(o.lower(), o) for o in options]
+    for pref in preferences:
+        needle = pref.lower()
+        for lo, orig in lower_opts:
+            if needle in lo:
+                return orig
+    return None
+
+
+def heavy_video_cases(info, seed, frame_ladder=(17, 33), flux_steps=4, wan_steps=3):
+    """Build real heavy-model & video-generation end-to-end workflows (FLUX.1 12B <-> Wan2.1 14B).
+
+    Dynamically discovers mounted weights from /object_info so the suite adapts across Pods:
+      1. heavy_flux_t2i: FLUX.1-dev 12B FP8 + DualCLIP (T5-XXL + CLIP-L) + AE -> PNG assertion
+      2. heavy_wan21_t2v_<N>f: Cross-model switch to Wan2.1 14B GGUF + UMT5-XXL + Wan VAE
+         + VHS_VideoCombine H.264 MP4 encoding -> MP4 header & size assertion (frame ladder)
+      3. heavy_flux_return: Reverse cross-model switch back to FLUX.1-dev 12B -> PNG assertion
+    """
+    cases_out = []
+
+    # 1. Discover FLUX.1-dev components
+    unets = _combo_options(info, "UNETLoader", "unet_name")
+    clips = _combo_options(info, "DualCLIPLoader", "clip_name1")
+    vaes = _combo_options(info, "VAELoader", "vae_name")
+    flux_unet = _pick_model(unets, ["flux1-dev-fp8.safetensors", "FLUX1/flux1-dev-fp8.safetensors", "nvfp4/flux1-dev-nvfp4.safetensors", "flux1-dev"])
+    flux_t5 = _pick_model(clips, ["t5xxl_fp8_e4m3fn_scaled.safetensors", "t5xxl_fp8_e4m3fn.safetensors", "t5/t5xxl_fp8_e4m3fn.safetensors"])
+    flux_clip_l = _pick_model(clips, ["clip_l.safetensors"])
+    flux_vae = _pick_model(vaes, ["ae.safetensors", "FLUX1/ae.safetensors"])
+    has_flux = all([flux_unet, flux_t5, flux_clip_l, flux_vae]) and all(
+        n in info for n in ("UNETLoader", "DualCLIPLoader", "VAELoader", "CLIPTextEncode",
+                            "FluxGuidance", "EmptySD3LatentImage", "KSampler", "VAEDecode", "PreviewImage")
+    )
+
+    def make_flux(name, run_seed, w=512, h=512):
+        wdtype = "fp8_e4m3fn" if "fp8" in flux_unet.lower() else "default"
+        graph = {
+            "1": {"class_type": "UNETLoader", "inputs": {"unet_name": flux_unet, "weight_dtype": wdtype}},
+            "2": {"class_type": "DualCLIPLoader", "inputs": {"clip_name1": flux_t5, "clip_name2": flux_clip_l, "type": "flux"}},
+            "3": {"class_type": "VAELoader", "inputs": {"vae_name": flux_vae}},
+            "4": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": f"cinematic studio still life, sharp lighting, seed {run_seed}"}},
+            "5": {"class_type": "FluxGuidance", "inputs": {"conditioning": ["4", 0], "guidance": 3.5}},
+            "6": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": ""}},
+            "7": {"class_type": "EmptySD3LatentImage", "inputs": {"width": w, "height": h, "batch_size": 1}},
+            "8": {"class_type": "KSampler", "inputs": {
+                "model": ["1", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["7", 0],
+                "seed": run_seed, "steps": flux_steps, "cfg": 1.0,
+                "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0,
+            }},
+            "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["3", 0]}},
+            "10": {"class_type": "PreviewImage", "inputs": {"images": ["9", 0]}},
+        }
+        case = dict(file=f"heavy-{name}.json", package="core", target="8", output="10",
+                    expect=dict(kind="image", width=w, height=h, count=1))
+        return name, case, graph
+
+    # 2. Discover Wan2.1 14B T2V video components
+    gguf_unets = _combo_options(info, "UnetLoaderGGUF", "unet_name")
+    wan_clips = _combo_options(info, "CLIPLoader", "clip_name")
+    wan_gguf = _pick_model(gguf_unets, ["Wan2.1_gguf/wan2.1-t2v-14b-Q5_0.gguf", "wan2.1-t2v-14b", "wan2.1_t2v"])
+    wan_clip = _pick_model(wan_clips, ["umt5_xxl_fp8_e4m3fn_scaled.safetensors", "umt5-xxl-enc-fp8_e4m3fn.safetensors", "umt5"])
+    wan_vae = _pick_model(vaes, ["wan_2.1_vae.safetensors", "Wan2_1_VAE_bf16.safetensors"])
+    has_wan = all([wan_gguf, wan_clip, wan_vae]) and all(
+        n in info for n in ("UnetLoaderGGUF", "CLIPLoader", "VAELoader", "ModelSamplingSD3",
+                            "CLIPTextEncode", "EmptyHunyuanLatentVideo", "KSampler", "VAEDecode", "VHS_VideoCombine")
+    )
+
+    def make_wan(name, run_seed, w, h, frames):
+        gguf_mod = info.get("UnetLoaderGGUF", {}).get("python_module", "")
+        pkg = gguf_mod.split("custom_nodes.", 1)[1] if gguf_mod.startswith("custom_nodes.") else "core"
+        graph = {
+            "1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": wan_gguf}},
+            "2": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": 8.0}},
+            "3": {"class_type": "CLIPLoader", "inputs": {"clip_name": wan_clip, "type": "wan"}},
+            "4": {"class_type": "VAELoader", "inputs": {"vae_name": wan_vae}},
+            "5": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": f"ocean waves moving gently under sunset light, smooth motion, seed {run_seed}"}},
+            "6": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": "blurry, static, distorted"}},
+            "7": {"class_type": "EmptyHunyuanLatentVideo", "inputs": {"width": w, "height": h, "length": frames, "batch_size": 1}},
+            "8": {"class_type": "KSampler", "inputs": {
+                "model": ["2", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["7", 0],
+                "seed": run_seed, "steps": wan_steps, "cfg": 5.0,
+                "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0,
+            }},
+            "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["4", 0]}},
+            "10": {"class_type": "VHS_VideoCombine", "inputs": {
+                "images": ["9", 0], "frame_rate": 16.0, "loop_count": 0,
+                "filename_prefix": f"wf_check_{name}", "format": "video/h264-mp4",
+                "pingpong": False, "save_output": False,
+            }},
+        }
+        case = dict(file=f"heavy-{name}.json", package=pkg, target="1", output="10",
+                    expect=dict(kind="video", format="mp4", min_bytes=1024))
+        return name, case, graph
+
+    if has_flux:
+        cases_out.append(make_flux("flux_t2i_initial", seed + 11, 512, 512))
+    if has_wan:
+        for idx_f, frames in enumerate(frame_ladder):
+            w, h = (480, 320) if frames <= 17 else (512, 320)
+            cases_out.append(make_wan(f"wan21_t2v_{frames}f", seed + 101 + idx_f, w, h, frames))
+    if has_flux and has_wan:
+        # Bidirectional heavy swap back from Wan2.1 14B -> FLUX.1 12B
+        cases_out.append(make_flux("flux_t2i_return_swap", seed + 211, 512, 512))
+    if not cases_out:
+        raise RuntimeError("missing_heavy_models")
+    return cases_out
+
+
 def vae_cases(root, info, rounds, seed, clahe_package="custom_nodes.comfyui-off-suite-offline"):
     graph = check.json_file(root/"examples"/"vae-roundtrip.json")
     name = graph["3"]["inputs"]["vae_name"]
@@ -302,11 +427,11 @@ class Monitor:
             except Exception:
                 self.stop.set()
 
-    def ready(self):
+    def ready(self, min_gpu_free_gib=8.0, min_ram_free_gib=3.0):
         if self.stop.is_set() or not self.samples or time.monotonic()-self.start-self.samples[-1]["sec"] > 10:
             raise RuntimeError("sampler_unavailable")
         m = self.samples[-1]
-        if m["gpu_free"] < 8 * 2**30 or m["ram_free"] < 3 * 2**30:
+        if m["gpu_free"] < min_gpu_free_gib * 2**30 or m["ram_free"] < min_ram_free_gib * 2**30:
             raise RuntimeError("insufficient_headroom")
         if self.local:
             first = self.samples[0]
@@ -318,11 +443,11 @@ class Monitor:
             raise RuntimeError("busy")
 
 
-def execute(api, info, case, graph, expected=None):
+def execute(api, info, case, graph, expected=None, timeout=75):
     cls = check.validate_graph(case, graph) if expected is None else graph[case["target"]]["class_type"]
     if cls not in info:
         return "missing", ""
-    if info[cls].get("python_module") != "custom_nodes." + case["package"]:
+    if case.get("package") != "core" and info[cls].get("python_module") != "custom_nodes." + case["package"]:
         return "provider_conflict", ""
     try:
         response = api.call("/prompt", {"client_id": str(uuid4()), "prompt":graph})
@@ -338,7 +463,7 @@ def execute(api, info, case, graph, expected=None):
     prompt_id = response.get("prompt_id")
     if not prompt_id or response.get("node_errors"):
         return "invalid_submission", ""
-    deadline = time.monotonic()+75
+    deadline = time.monotonic() + timeout
     while time.monotonic()<deadline:
         time.sleep(.15)
         record = api.call("/history/"+quote(prompt_id, safe="")).get(prompt_id)
@@ -389,8 +514,12 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--url", default="http://127.0.0.1:8188")
     p.add_argument("--reports", type=Path, required=True)
-    p.add_argument("--mode", choices=["smoke","negative","soak","vae","oom_guard","config_contract"], required=True)
+    p.add_argument("--mode", choices=["smoke","negative","soak","vae","oom_guard","config_contract","heavy_video"], required=True)
     p.add_argument("--rounds", type=int, default=6, choices=range(1,101), metavar="1..100")
+    p.add_argument("--heavy-frames", default="17,33",
+                   help="Comma-separated frame counts for Wan2.1 video ladder in heavy_video mode (e.g. 17,33)")
+    p.add_argument("--heavy-timeout", type=int, default=300,
+                   help="Per-stage execution timeout in seconds for heavy_video mode")
     p.add_argument("--soak-profile", choices=["standard", "extended"], default="standard",
                    help="Soak workload mix: standard (6 core cases) or extended (adds KJNodes resize + VHS frame batch)")
     p.add_argument("--random-images", action="store_true",
@@ -418,10 +547,10 @@ def main():
     seed = int(time.time()*1000)%999983
     stop = None
     leak_summary = {}
-    def run(group, name, c, graph, expected=None, turn=0):
-        monitor.ready()
+    def run(group, name, c, graph, expected=None, turn=0, timeout=75, min_gpu_free_gib=8.0):
+        monitor.ready(min_gpu_free_gib=min_gpu_free_gib)
         start = time.monotonic()
-        result, note = execute(api,info,c,graph,expected)
+        result, note = execute(api, info, c, graph, expected, timeout=timeout)
         duration = round(time.monotonic()-start,3)
         row = dict(group=group,name=name,case=c["file"][:3],result=result,note=note,seconds=duration,
                    turn=turn,sec=round(time.monotonic()-monitor.start,3))
@@ -494,6 +623,37 @@ def main():
             leak_summary = dict(ram_drop_gib=ram_drop_gib, vram_drop_gib=vram_drop_gib,
                                 max_ram_drop_gib=opts.max_ram_drop_gib, max_vram_drop_gib=opts.max_vram_drop_gib)
             print("LEAK_CHECK", leak_summary, flush=True)
+            if opts.max_ram_drop_gib > 0 and ram_drop_gib > opts.max_ram_drop_gib:
+                raise RuntimeError(f"ram_leak_suspected_{ram_drop_gib}GiB")
+            if opts.max_vram_drop_gib > 0 and vram_drop_gib > opts.max_vram_drop_gib:
+                raise RuntimeError(f"vram_leak_suspected_{vram_drop_gib}GiB")
+        if opts.mode=="heavy_video":
+            frame_ladder = tuple(int(x.strip()) for x in opts.heavy_frames.split(",") if x.strip())
+            api.free_cache(unload_models=True, settle_seconds=2.0)
+            baseline = monitor.sample()
+            hv_cases = heavy_video_cases(info, seed, frame_ladder=frame_ladder)
+            for idx_h, (name, c, g) in enumerate(hv_cases, 1):
+                print(f"[heavy_video {idx_h}/{len(hv_cases)}] starting {name} ...", flush=True)
+                res = run("heavy_video", name, c, g, turn=idx_h,
+                          timeout=opts.heavy_timeout, min_gpu_free_gib=1.0)
+                print(f"[heavy_video {idx_h}/{len(hv_cases)}] {name} -> {res} ({records[-1]['seconds']}s)", flush=True)
+                if res != "pass":
+                    raise RuntimeError(f"heavy_video_failed:{name}:{res}")
+            api.free_cache(unload_models=True, settle_seconds=4.0)
+            after = monitor.sample()
+            peak_vram_used = max((s["gpu_total"] - s["gpu_free"]) for s in monitor.samples) / 2**30
+            peak_ram_used = max(((s.get("ram_total") or 0) - s["ram_free"]) for s in monitor.samples if s.get("ram_total")) / 2**30 if any(s.get("ram_total") for s in monitor.samples) else None
+            ram_drop_gib = round((baseline["ram_free"] - after["ram_free"]) / 2**30, 3)
+            vram_drop_gib = round((baseline["gpu_free"] - after["gpu_free"]) / 2**30, 3)
+            leak_summary = dict(
+                peak_vram_used_gib=round(peak_vram_used, 2),
+                peak_ram_used_gib=round(peak_ram_used, 2) if peak_ram_used is not None else None,
+                ram_drop_gib=ram_drop_gib,
+                vram_drop_gib=vram_drop_gib,
+                max_ram_drop_gib=opts.max_ram_drop_gib,
+                max_vram_drop_gib=opts.max_vram_drop_gib,
+            )
+            print("HEAVY_VIDEO_MEMORY", leak_summary, flush=True)
             if opts.max_ram_drop_gib > 0 and ram_drop_gib > opts.max_ram_drop_gib:
                 raise RuntimeError(f"ram_leak_suspected_{ram_drop_gib}GiB")
             if opts.max_vram_drop_gib > 0 and vram_drop_gib > opts.max_vram_drop_gib:

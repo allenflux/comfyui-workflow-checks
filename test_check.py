@@ -89,6 +89,12 @@ class Runner(unittest.TestCase):
             check.check_png(raw, {"width": 1, "height": 2})
         with self.assertRaisesRegex(ValueError, "bad_png_crc"):
             check.check_png(raw[:-1] + bytes([raw[-1] ^ 1]), {})
+        mp4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 600
+        check.check_video(mp4, {"format": "mp4", "min_bytes": 512})
+        with self.assertRaisesRegex(ValueError, "not_mp4"):
+            check.check_video(b"x" * 600, {"format": "mp4", "min_bytes": 512})
+        with self.assertRaisesRegex(ValueError, "video_too_small"):
+            check.check_video(b"\x00\x00\x00\x18ftypmp42", {"format": "mp4", "min_bytes": 512})
 
     def test_no_insecure_token(self):
         with patch.dict(os.environ, {"COMFY_API_TOKEN": "unit-test-only"}):

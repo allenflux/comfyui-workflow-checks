@@ -9,8 +9,8 @@ pipeline {
     parameters {
         string(name: 'COMFY_URL', defaultValue: '', trim: true,
                description: '私有测试实例的 ComfyUI API 根地址。请勿填写密钥、登录页或终端地址。')
-        choice(name: 'TEST_MODE', choices: ['standard', 'oom_guard', 'negative', 'soak', 'vae', 'config_contract'],
-               description: '默认执行常规冒烟。oom_guard 验证大张量内存熔断与恢复；negative/soak/vae/config_contract 限空闲 CUDA 实例。')
+        choice(name: 'TEST_MODE', choices: ['standard', 'oom_guard', 'negative', 'soak', 'vae', 'config_contract', 'heavy_video'],
+               description: '默认执行常规冒烟。oom_guard 验证大张量内存熔断；heavy_video 执行 FLUX.1 12B <-> Wan2.1 14B 视频生成与跨模切换；其余限空闲 CUDA 实例。')
         string(name: 'SOAK_ROUNDS', defaultValue: '6', trim: true,
                description: 'soak 和 vae 的轮数，1 至 100。vae 每轮 4 组，需要 ae.safetensors。')
         string(name: 'ONLY', defaultValue: '', trim: true,
@@ -77,7 +77,7 @@ case "$TEST_MODE" in
         fi
         python3 -B check.py "$@"
         ;;
-    negative|soak|vae|oom_guard|config_contract)
+    negative|soak|vae|oom_guard|config_contract|heavy_video)
         if [ -n "$ONLY" ] || [ "$REGISTRATION_ONLY" != false ]; then
             echo 'ONLY 和 REGISTRATION_ONLY 仅适用于 standard。未提交测试。' >&2
             exit 2

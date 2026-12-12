@@ -376,10 +376,22 @@ def check_png(raw, spec):
     raise ValueError("incomplete_png")
 
 
+def check_video(raw, spec):
+    """Verify a non-empty MP4/WebM/GIF video payload returned from /view."""
+    min_bytes = int(spec.get("min_bytes", 512))
+    if len(raw) < min_bytes:
+        raise ValueError("video_too_small")
+    fmt = spec.get("format", "mp4")
+    if fmt == "mp4" and b"ftyp" not in raw[:64]:
+        raise ValueError("not_mp4")
+    elif fmt == "gif" and raw[:6] not in (b"GIF87a", b"GIF89a"):
+        raise ValueError("not_gif")
+
+
 def validate_graph(case, graph):
     target = case["target"]
     output = case["output"]
-    assert_type = {"text": "PreviewAny", "image": "PreviewImage"}[case["expect"]["kind"]]
+    assert_type = {"text": "PreviewAny", "image": "PreviewImage", "video": "VHS_VideoCombine"}[case["expect"]["kind"]]
     if graph[output]["class_type"] != assert_type:
         raise ValueError("incorrect_output_node")
     seen, pending = set(), [output]
@@ -412,6 +424,16 @@ def check_output(api, case, entry):
         texts = data.get("text", [])
         if not texts or not any(spec["contains"] in str(t) for t in texts):
             raise ValueError("text_mismatch")
+    elif spec["kind"] == "video":
+        items = data.get("gifs") or data.get("videos") or []
+        if not items:
+            raise ValueError("missing_video_output")
+        item = items[0]
+        if (item.get("type") not in ("temp", "output") or "/" in item.get("filename", "") or
+                "\\" in item.get("filename", "") or item.get("subfolder", "")):
+            raise ValueError("unexpected_artifact")
+        query = parse.urlencode({"filename": item["filename"], "type": item["type"]})
+        check_video(api.call("/view?" + query, binary=True), spec)
     else:
         raise ValueError("unknown_assertion")
 

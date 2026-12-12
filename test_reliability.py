@@ -155,6 +155,29 @@ class ReliabilityTests(unittest.TestCase):
         rows = list(suite.vae_cases(self.root, info, 1, 7, clahe_package="any"))
         self.assertEqual(len(rows), 4)
 
+    def test_heavy_video_cases_discovery_and_graphs(self):
+        with self.assertRaisesRegex(RuntimeError, "missing_heavy_models"):
+            suite.heavy_video_cases({}, 42)
+        info = {
+            "UNETLoader": {"input": {"required": {"unet_name": [["FLUX1/flux1-dev-fp8.safetensors"]]}}},
+            "DualCLIPLoader": {"input": {"required": {"clip_name1": [["t5xxl_fp8_e4m3fn_scaled.safetensors", "clip_l.safetensors"]]}}},
+            "VAELoader": {"input": {"required": {"vae_name": [["ae.safetensors", "wan_2.1_vae.safetensors"]]}}},
+            "UnetLoaderGGUF": {"python_module": "custom_nodes.comfyui-gguf-offline",
+                               "input": {"required": {"unet_name": [["Wan2.1_gguf/wan2.1-t2v-14b-Q5_0.gguf"]]}}},
+            "CLIPLoader": {"input": {"required": {"clip_name": [["umt5_xxl_fp8_e4m3fn_scaled.safetensors"]]}}},
+            "CLIPTextEncode": {}, "FluxGuidance": {}, "EmptySD3LatentImage": {},
+            "KSampler": {}, "VAEDecode": {}, "PreviewImage": {},
+            "ModelSamplingSD3": {}, "EmptyHunyuanLatentVideo": {},
+            "VHS_VideoCombine": {"python_module": "custom_nodes.comfyui-videohelpersuite-offline"},
+        }
+        items = suite.heavy_video_cases(info, 123, frame_ladder=(17, 33))
+        self.assertEqual([x[0] for x in items], [
+            "flux_t2i_initial", "wan21_t2v_17f", "wan21_t2v_33f", "flux_t2i_return_swap"
+        ])
+        for name, case, graph in items:
+            with self.subTest(name=name):
+                check.validate_graph(case, graph)
+
 
 if __name__ == "__main__":
     unittest.main()

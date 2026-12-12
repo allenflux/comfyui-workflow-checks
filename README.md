@@ -109,3 +109,4 @@ python3 -B reliability.py --mode vae --url "$COMFY_URL" --rounds 1 --reports rep
 - **脱敏缺失配置契约（`reliability.py --mode config_contract`）**：安全校验已安装的脱敏 API/媒体节点在缺配置或空输入时快速返回明确报错，不发起真实外部请求。
 - **Soak 内存泄漏净增量检测**：`reliability.py --mode soak` 支持 `--soak-profile extended`（新增 KJNodes 缩放 + VHS 帧批处理）、`--random-images`，并在前后释放缓存对比 RAM/VRAM 净下降量（`--max-ram-drop-gib` / `--max-vram-drop-gib`）。
 - **VAE 模式提供方配置**：`reliability.py --mode vae` 新增 `--clahe-package any`，可兼容未安装 `comfyui-off-suite-offline` 但安装了其他 `Apply CLAHE` 节点的环境。
+- **重模型与视频生成真推理（`reliability.py --mode heavy_video`）**：自动从 `/object_info` 探测已挂载的重模型与视频权重，按序执行 **FLUX.1-dev 12B FP8 → Wan2.1 14B T2V GGUF（17 帧 + 33 帧阶梯 + `VHS_VideoCombine` H.264 MP4 真实编码与 `ftyp` 封装校验）→ 反向切回 FLUX.1-dev 12B**，并在结束卸载模型后记录峰值 VRAM / RAM 及卸载残留量。
