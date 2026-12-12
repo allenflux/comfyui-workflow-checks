@@ -45,7 +45,7 @@ python3 check.py
 python3 check.py --require-cuda
 ```
 
-若需要对刚执行过的用例做独立验证，请先阅读下方缓存说明。需要认证时，命令行可通过受保护的环境变量 `COMFY_API_TOKEN` 发送 Bearer 令牌。远程调用请使用 HTTPS，避免把凭据写入命令、工作流和构建参数。
+若需要对刚执行过的用例做独立验证，请先阅读下方缓存说明。需要认证时，命令行可通过受保护的环境变量 `COMFY_API_TOKEN` 发送 Bearer 令牌；针对反向代理或 Cloudflare Access 保护的 HTTPS 实例，也可通过 `COMFY_COOKIE`（完整 Cookie 字符串或 `CF_Authorization` 值）或 `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET` 传参鉴权。远程调用请使用 HTTPS，避免把凭据写入命令、工作流和构建参数。
 
 ## 可选的可靠性测试
 

@@ -40,12 +40,32 @@ class API:
         self.base = base.rstrip("/")
         self.timeout = timeout
         self.opener = request.build_opener(NoRedirect())
-        self.headers = {"Accept": "application/json"}
+        self.headers = {"Accept": "application/json", "User-Agent": "ComfyUI-Workflow-Checks/1.0"}
         token = os.environ.get("COMFY_API_TOKEN")
         if token:
             if url.scheme != "https" and url.hostname not in ("127.0.0.1", "localhost", "::1"):
                 raise ValueError("Use TLS when sending a token")
             self.headers["Authorization"] = "Bearer " + token
+        cookie = os.environ.get("COMFY_COOKIE", "").strip()
+        if cookie:
+            if "\r" in cookie or "\n" in cookie:
+                raise ValueError("Invalid cookie header")
+            if url.scheme != "https" and url.hostname not in ("127.0.0.1", "localhost", "::1"):
+                raise ValueError("Use TLS when sending a cookie")
+            if cookie.lower().startswith("cookie:"):
+                cookie = cookie[7:].strip()
+            if "=" not in cookie:
+                cookie = "CF_Authorization=" + cookie
+            self.headers["Cookie"] = cookie
+        cf_id = os.environ.get("CF_ACCESS_CLIENT_ID", "").strip()
+        cf_secret = os.environ.get("CF_ACCESS_CLIENT_SECRET", "").strip()
+        if cf_id or cf_secret:
+            if not (cf_id and cf_secret) or any(c in cf_id + cf_secret for c in ("\r", "\n")):
+                raise ValueError("Invalid CF Access service token")
+            if url.scheme != "https" and url.hostname not in ("127.0.0.1", "localhost", "::1"):
+                raise ValueError("Use TLS when sending a service token")
+            self.headers["CF-Access-Client-Id"] = cf_id
+            self.headers["CF-Access-Client-Secret"] = cf_secret
 
     def call(self, path, body=None, binary=False):
         req = request.Request(self.base + path, headers=self.headers)

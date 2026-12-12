@@ -27,7 +27,7 @@ pipeline {
                 sh(label: '核对工作流和断言', script: '''#!/bin/sh
 set +x
 set -eu
-unset COMFY_URL COMFY_API_TOKEN
+unset COMFY_URL COMFY_API_TOKEN COMFY_COOKIE CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET
 python3 -B -m unittest -v test_check test_reliability
 ''')
             }
@@ -39,7 +39,7 @@ python3 -B -m unittest -v test_check test_reliability
 set +x
 set -eu
 # The endpoint is a build parameter. Never forward an inherited bearer token.
-unset COMFY_API_TOKEN
+unset COMFY_API_TOKEN COMFY_COOKIE CF_ACCESS_CLIENT_ID CF_ACCESS_CLIENT_SECRET
 : "${COMFY_URL:?请在构建参数中设置 COMFY_URL}"
 report_dir="reports/$BUILD_NUMBER"
 TEST_MODE="${TEST_MODE:-standard}"

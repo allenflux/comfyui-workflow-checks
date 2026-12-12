@@ -95,6 +95,22 @@ class Runner(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check.API("http://example.invalid", 1)
 
+    def test_cookie_and_user_agent(self):
+        self.assertEqual(check.API("http://127.0.0.1:8188", 1).headers["User-Agent"],
+                         "ComfyUI-Workflow-Checks/1.0")
+        with patch.dict(os.environ, {"COMFY_COOKIE": "CF_Authorization=jwt-token"}):
+            with self.assertRaises(ValueError):
+                check.API("http://example.invalid", 1)
+        with patch.dict(os.environ, {"COMFY_COOKIE": "bad\ncookie"}):
+            with self.assertRaises(ValueError):
+                check.API("https://example.invalid", 1)
+        with patch.dict(os.environ, {"COMFY_COOKIE": "jwt-token"}):
+            self.assertEqual(check.API("https://example.invalid", 1).headers["Cookie"],
+                             "CF_Authorization=jwt-token")
+        with patch.dict(os.environ, {"COMFY_COOKIE": "Cookie: CF_AppSession=1; CF_Authorization=2"}):
+            self.assertEqual(check.API("https://example.invalid", 1).headers["Cookie"],
+                             "CF_AppSession=1; CF_Authorization=2")
+
     def test_busy_and_cached(self):
         class LocalAPI:
             busy = True
