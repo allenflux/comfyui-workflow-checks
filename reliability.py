@@ -527,6 +527,26 @@ def execute(api, info, case, graph, expected=None, timeout=75):
     return "timeout",""
 
 
+def settle_after_free(monitor, max_wait=15.0, interval=1.0, stable_gib=0.15):
+    """Poll /system_stats after /free until GPU unload + Python gc.collect() stabilize."""
+    deadline = time.monotonic() + max_wait
+    prev = monitor.sample()
+    stable_hits = 0
+    while time.monotonic() < deadline:
+        time.sleep(interval)
+        cur = monitor.sample()
+        ram_delta = abs(cur["ram_free"] - prev["ram_free"]) / 2**30
+        vram_delta = abs(cur["gpu_free"] - prev["gpu_free"]) / 2**30
+        if ram_delta <= stable_gib and vram_delta <= stable_gib:
+            stable_hits += 1
+            if stable_hits >= 2:
+                return cur
+        else:
+            stable_hits = 0
+        prev = cur
+    return prev
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--url", default="http://127.0.0.1:8188")
@@ -635,8 +655,8 @@ def main():
                 if run("soak", str(turn)+"-"+c["file"][:3], c, run_graph, turn=turn) != "pass":
                     raise RuntimeError("soak_case_failed")
                 time.sleep(.35)
-            api.free_cache(unload_models=False, settle_seconds=3.0)
-            after = monitor.sample()
+            api.free_cache(unload_models=False, settle_seconds=1.5)
+            after = settle_after_free(monitor, max_wait=10.0)
             ram_drop_gib = round((baseline["ram_free"] - after["ram_free"]) / 2**30, 3)
             vram_drop_gib = round((baseline["gpu_free"] - after["gpu_free"]) / 2**30, 3)
             leak_summary = dict(ram_drop_gib=ram_drop_gib, vram_drop_gib=vram_drop_gib,
@@ -658,8 +678,8 @@ def main():
                 print(f"[heavy_video {idx_h}/{len(hv_cases)}] {name} -> {res} ({records[-1]['seconds']}s)", flush=True)
                 if res != "pass":
                     raise RuntimeError(f"heavy_video_failed:{name}:{res}")
-            api.free_cache(unload_models=True, settle_seconds=4.0)
-            after = monitor.sample()
+            api.free_cache(unload_models=True, settle_seconds=2.0)
+            after = settle_after_free(monitor, max_wait=15.0)
             peak_vram_used = max((s["gpu_total"] - s["gpu_free"]) for s in monitor.samples) / 2**30
             peak_ram_used = max(((s.get("ram_total") or 0) - s["ram_free"]) for s in monitor.samples if s.get("ram_total")) / 2**30 if any(s.get("ram_total") for s in monitor.samples) else None
             ram_drop_gib = round((baseline["ram_free"] - after["ram_free"]) / 2**30, 3)
