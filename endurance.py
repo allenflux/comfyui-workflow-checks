@@ -219,8 +219,27 @@ def submit_and_track(api, info, case, graph, detector, expected=None, timeout=90
                 return "batch_count", ""
         except ValueError as exc:
             return "bad_output", str(exc)[:55]
-        return "pass", ""
+        cached = {str(n) for tag, d in status.get("messages", []) if tag == "execution_cached" for n in d.get("nodes", [])}
+        return ("cached" if case["target"] in cached else "pass"), ""
     return "timeout", ""
+
+
+def perturb_static_sources(graph, seed):
+    """Perturb benign pixel/mask values on non-EmptyImage visual sources so they never hit cache."""
+    mutated = copy.deepcopy(graph)
+    for nid, node in mutated.items():
+        ct = node.get("class_type")
+        inp = node.get("inputs", {})
+        if ct == "SolidMask" and isinstance(inp.get("value"), (int, float)):
+            inp["value"] = round(((seed + int(nid) * 17) % 90 + 5) / 100.0, 2)
+        elif ct == "ImageConstant":
+            if "red" in inp:
+                inp["red"] = round(((seed + 11) % 250) / 255.0, 3)
+            if "green" in inp:
+                inp["green"] = round(((seed + 37) % 250) / 255.0, 3)
+        elif ct == "SolidColorImage" and "color" in inp and isinstance(inp["color"], str) and inp["color"].startswith("#"):
+            inp["color"] = f"#{(seed + int(nid) * 65537) & 0xffffff:06x}"
+    return mutated
 
 
 def build_cycle_plan(cycle_idx, root, cases, index, info, seed, opts):
@@ -366,7 +385,7 @@ def main():
             cycle_idx += 1
             c_start = time.monotonic()
             plan = build_cycle_plan(cycle_idx, root, cases, index, info, seed, opts)
-            c_ok = c_err = 0
+            c_ok = c_cached = c_err = 0
             uploaded_cache = {}
 
             for group, name, case, graph, expected, step_timeout in plan:
@@ -376,9 +395,11 @@ def main():
                 run_graph = graph
                 try:
                     if opts.random_images and expected is None and group in ("standard", "soak"):
+                        step_seed = seed + cycle_idx * 7919 + (c_ok + c_cached) * 31
+                        run_graph = perturb_static_sources(run_graph, step_seed)
                         run_graph = check.randomize_image_graph(
-                            api, info, graph,
-                            seed=seed + cycle_idx * 7919 + c_ok * 31,
+                            api, info, run_graph,
+                            seed=step_seed,
                             uploaded_cache=uploaded_cache,
                             image_url=opts.image_url,
                         )
@@ -387,6 +408,8 @@ def main():
                     group_counts[group][res] += 1
                     if res in ("pass", "rejected"):
                         c_ok += 1
+                    elif res == "cached":
+                        c_cached += 1
                     else:
                         c_err += 1
                         ev = dict(ts=utc_iso(), cycle=cycle_idx, group=group, name=name, result=res, note=note)
@@ -465,6 +488,7 @@ def main():
                     "elapsed_h": elapsed_h,
                     "cycle_s": round(time.monotonic() - c_start, 1),
                     "ok": c_ok,
+                    "cached": c_cached,
                     "err": c_err,
                     "restarts": len(restarts),
                     "outages": len(outages),
@@ -475,7 +499,7 @@ def main():
                 recent_heartbeats.append(hb)
                 print(
                     f"[{hb['ts']}] [CYCLE {cycle_idx}] elapsed={elapsed_h:.2f}/{opts.duration_hours}h "
-                    f"| ok={c_ok} err={c_err} | RAM={st['ram_used_gib']:.2f}GiB (peak {peak_ram:.2f}) "
+                    f"| ok={c_ok} cached={c_cached} err={c_err} | RAM={st['ram_used_gib']:.2f}GiB (peak {peak_ram:.2f}) "
                     f"| VRAM={st['vram_used_gib']:.2f}GiB (peak {peak_vram:.2f}) "
                     f"| restarts={len(restarts)} outages={len(outages)}",
                     flush=True,
