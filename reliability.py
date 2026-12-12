@@ -580,6 +580,8 @@ def main():
             print("completed",len(records),flush=True)
         return result
     try:
+        if opts.mode == "heavy_video" and not api.pending():
+            api.free_cache(unload_models=True, settle_seconds=2.0)
         monitor.sample()
         monitor.ready()
         watch.start()
@@ -680,6 +682,12 @@ def main():
     except Exception as exc:
         stop = str(exc) if type(exc) is RuntimeError else type(exc).__name__
     finally:
+        if opts.mode == "heavy_video":
+            try:
+                if not api.pending():
+                    api.free_cache(unload_models=True, settle_seconds=1.0)
+            except Exception:
+                pass
         monitor.stop.set()
         if watch.is_alive():
             watch.join(22)
