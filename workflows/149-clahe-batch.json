@@ -1,0 +1,31 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 2,
+      "color": 7689557
+    }
+  },
+  "2": {
+    "class_type": "Apply CLAHE",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ],
+      "clip_limit": 1.5,
+      "grid_size": 4
+    }
+  },
+  "3": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "2",
+        0
+      ]
+    }
+  }
+}

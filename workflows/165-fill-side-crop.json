@@ -1,0 +1,31 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 1,
+      "color": 2985667
+    }
+  },
+  "2": {
+    "class_type": "FL_ImageCrop",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ],
+      "crop_direction": "Left and Right",
+      "crop_amount": 8
+    }
+  },
+  "3": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "2",
+        0
+      ]
+    }
+  }
+}

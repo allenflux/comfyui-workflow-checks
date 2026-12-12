@@ -1,0 +1,42 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 1,
+      "color": 3377356
+    }
+  },
+  "2": {
+    "class_type": "LTXVSDRToHDRWorkingSpace",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ],
+      "color_space": "srgb_gamma"
+    }
+  },
+  "3": {
+    "class_type": "LTXVHDRDecodePostprocess",
+    "inputs": {
+      "image": [
+        "2",
+        0
+      ],
+      "transfer": "acescct",
+      "exposure": 0.0,
+      "save_exr": false
+    }
+  },
+  "4": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "3",
+        0
+      ]
+    }
+  }
+}

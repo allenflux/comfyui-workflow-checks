@@ -1,0 +1,32 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 1,
+      "color": 2985667
+    }
+  },
+  "2": {
+    "class_type": "DF_Image_scale_by_ratio",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ],
+      "upscale_by": 1.5,
+      "upscale_method": "bilinear",
+      "crop": "disabled"
+    }
+  },
+  "3": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "2",
+        0
+      ]
+    }
+  }
+}

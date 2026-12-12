@@ -1,0 +1,18 @@
+{
+  "1": {
+    "class_type": "PromptRelaySmartEncodeTest",
+    "inputs": {
+      "smart_prompt": "river [0-10] | forest [10-40]",
+      "normalize_by_tokens": false
+    }
+  },
+  "2": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "1",
+        0
+      ]
+    }
+  }
+}

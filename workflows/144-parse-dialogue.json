@@ -1,0 +1,20 @@
+{
+  "1": {
+    "class_type": "T8_IndexTTS25_DialogueScript",
+    "inputs": {
+      "script_type": "batch",
+      "script": "Narrator|First line|EN|1.0\n旁白|第二行|ZH|1.0",
+      "default_role": "Narrator",
+      "default_language": "EN"
+    }
+  },
+  "2": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "1",
+        1
+      ]
+    }
+  }
+}

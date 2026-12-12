@@ -9,12 +9,16 @@ pipeline {
     parameters {
         string(name: 'COMFY_URL', defaultValue: '', trim: true,
                description: '私有测试实例的 ComfyUI API 根地址。请勿填写密钥、登录页或终端地址。')
+        choice(name: 'TEST_MODE', choices: ['standard', 'negative', 'soak', 'vae'],
+               description: '默认执行常规冒烟。异常恢复、重复执行和 VAE 测试限空闲 CUDA 实例，后三项不可使用 ONLY 或 REGISTRATION_ONLY。')
+        string(name: 'SOAK_ROUNDS', defaultValue: '6', trim: true,
+               description: 'soak 和 vae 的轮数，1 至 100。vae 每轮 4 组，需要 ae.safetensors。')
         string(name: 'ONLY', defaultValue: '', trim: true,
-               description: '留空运行全部工作流，或填写三个数字组成的用例编号，多个编号用英文逗号分隔。')
+               description: 'standard 模式下留空运行全部工作流，或填写三个数字组成的用例编号，多个编号用英文逗号分隔。')
         booleanParam(name: 'REGISTRATION_ONLY', defaultValue: false,
                      description: '仅核对注册信息，不提交工作流。')
         booleanParam(name: 'REQUIRE_CUDA', defaultValue: false,
-                     description: '要求服务端报告可用的 CUDA 设备。')
+                     description: 'standard 模式要求服务端报告可用的 CUDA 设备。其余模式始终要求 CUDA。')
     }
 
     stages {
@@ -24,7 +28,7 @@ pipeline {
 set +x
 set -eu
 unset COMFY_URL COMFY_API_TOKEN
-python3 -B -m unittest -v test_check
+python3 -B -m unittest -v test_check test_reliability
 ''')
             }
         }
@@ -38,26 +42,47 @@ set -eu
 unset COMFY_API_TOKEN
 : "${COMFY_URL:?请在构建参数中设置 COMFY_URL}"
 report_dir="reports/$BUILD_NUMBER"
-set -- --reports "$report_dir"
-if [ -n "$ONLY" ]; then
-    set -- "$@" --only "$ONLY"
-fi
-if [ "$REGISTRATION_ONLY" = true ]; then
-    set -- "$@" --registration-only
-fi
-if [ "$REQUIRE_CUDA" = true ]; then
-    set -- "$@" --require-cuda
-fi
-python3 -B check.py "$@"
-test -s "$report_dir/summary.json" && test -s "$report_dir/junit.xml"
+TEST_MODE="${TEST_MODE:-standard}"
+case "$TEST_MODE" in
+    standard)
+        set -- --reports "$report_dir"
+        if [ -n "$ONLY" ]; then
+            set -- "$@" --only "$ONLY"
+        fi
+        if [ "$REGISTRATION_ONLY" = true ]; then
+            set -- "$@" --registration-only
+        fi
+        if [ "$REQUIRE_CUDA" = true ]; then
+            set -- "$@" --require-cuda
+        fi
+        python3 -B check.py "$@"
+        ;;
+    negative|soak|vae)
+        if [ -n "$ONLY" ] || [ "$REGISTRATION_ONLY" != false ]; then
+            echo 'ONLY 和 REGISTRATION_ONLY 仅适用于 standard。未提交测试。' >&2
+            exit 2
+        fi
+        case "$SOAK_ROUNDS" in
+            [1-9]|[1-9][0-9]|100) ;;
+            *) echo 'SOAK_ROUNDS 必须是 1 至 100 的整数。' >&2; exit 2 ;;
+        esac
+        python3 -B reliability.py --mode "$TEST_MODE" --url "$COMFY_URL" --rounds "$SOAK_ROUNDS" --reports "$report_dir"
+        test -s "$report_dir/metrics.json"
+        ;;
+    *) echo '未知的 TEST_MODE。未提交测试。' >&2; exit 2 ;;
+esac
+test -s "$report_dir/summary.json"
+test -s "$report_dir/junit.xml"
 ''')
             }
             post {
                 always {
                     script {
                         def dirName = "reports/${env.BUILD_NUMBER}"
-                        if (fileExists("${dirName}/summary.json")) {
-                            archiveArtifacts artifacts: "${dirName}/summary.json,${dirName}/junit.xml"
+                        for (String file : ['summary.json', 'junit.xml', 'metrics.json']) {
+                            if (fileExists("${dirName}/${file}")) {
+                                archiveArtifacts artifacts: "${dirName}/${file}"
+                            }
                         }
                         if (fileExists("${dirName}/junit.xml")) {
                             junit testResults: "${dirName}/junit.xml"

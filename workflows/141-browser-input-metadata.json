@@ -1,0 +1,21 @@
+{
+  "1": {
+    "class_type": "SelectInputs //Browser",
+    "inputs": {
+      "input_1": "#41::EmptyImage::width",
+      "input_2": "#41::EmptyImage::height",
+      "input_3": "#41::EmptyImage::color",
+      "input_4": "#41::EmptyImage::batch_size",
+      "preview": "fixture"
+    }
+  },
+  "2": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "1",
+        1
+      ]
+    }
+  }
+}

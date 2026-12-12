@@ -1,0 +1,26 @@
+{
+  "1": {
+    "class_type": "PrimitiveStringMultiline",
+    "inputs": {
+      "value": "one\n\nthird line"
+    }
+  },
+  "2": {
+    "class_type": "Bjornulf_AddLineNumbers",
+    "inputs": {
+      "text": [
+        "1",
+        0
+      ]
+    }
+  },
+  "3": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "2",
+        0
+      ]
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "1": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "pixel_space"
+    }
+  },
+  "2": {
+    "class_type": "PainterLTX2V",
+    "inputs": {
+      "video_vae": [
+        "1",
+        0
+      ],
+      "width": 64,
+      "height": 64,
+      "length": 9,
+      "frame_rate": 24.0,
+      "batch_size": 1
+    }
+  },
+  "3": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "2",
+        1
+      ]
+    }
+  }
+}

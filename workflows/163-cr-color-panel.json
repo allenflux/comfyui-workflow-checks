@@ -1,0 +1,19 @@
+{
+  "1": {
+    "class_type": "CR Color Panel",
+    "inputs": {
+      "panel_width": 80,
+      "panel_height": 64,
+      "fill_color": "teal"
+    }
+  },
+  "2": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "1",
+        0
+      ]
+    }
+  }
+}

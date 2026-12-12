@@ -845,5 +845,266 @@
       "kind": "text",
       "contains": "#00FF00"
     }
+  },
+  {
+    "file": "136-echo-sigma-schedule.json",
+    "package": "10s-comfy-nodes-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "0.2500"
+    }
+  },
+  {
+    "file": "137-numbered-lines.json",
+    "package": "bjornulf-custom-nodes-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "text",
+      "contains": "3 | third line"
+    }
+  },
+  {
+    "file": "139-mixed-literal-product.json",
+    "package": "comfyliterals-offline",
+    "target": "3",
+    "output": "4",
+    "expect": {
+      "kind": "text",
+      "contains": "-15.75"
+    }
+  },
+  {
+    "file": "140-expression-compose.json",
+    "package": "comfyui-advancedliveportrait-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "text",
+      "contains": "ExpressionSet"
+    }
+  },
+  {
+    "file": "141-browser-input-metadata.json",
+    "package": "comfyui-browser-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "\"widget_name\": \"height\""
+    }
+  },
+  {
+    "file": "144-parse-dialogue.json",
+    "package": "comfyui-indextts25-t8-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "第二行"
+    }
+  },
+  {
+    "file": "145-hdr-round-trip.json",
+    "package": "comfyui-ltxvideo-offline",
+    "target": "3",
+    "output": "4",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "146-cleanup-disabled-passthrough.json",
+    "package": "comfyui-memory-cleanup-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "text",
+      "contains": "keep-models-loaded"
+    }
+  },
+  {
+    "file": "147-multiline-prompt.json",
+    "package": "comfyui-minimax-h3-prompt-enhancer-t8-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "Clouds\n晚霞与湖面"
+    }
+  },
+  {
+    "file": "148-mirror-batch.json",
+    "package": "comfyui-mixlab-nodes-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "149-clahe-batch.json",
+    "package": "comfyui-off-suite-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "152-ltx-video-latent.json",
+    "package": "comfyui-painterltxv2-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "text",
+      "contains": "'noise_mask': tensor"
+    }
+  },
+  {
+    "file": "153-relay-segment-span.json",
+    "package": "comfyui-promptrelay-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "Segment 2: text='forest', base_weight=30"
+    }
+  },
+  {
+    "file": "154-pose-normalization.json",
+    "package": "comfyui-scail-pose-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "0.125"
+    }
+  },
+  {
+    "file": "156-subtitle-cues.json",
+    "package": "comfyui-subtitle-asr-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "check-caption-156"
+    }
+  },
+  {
+    "file": "158-jw-resize.json",
+    "package": "comfyui-various-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 72,
+      "height": 48
+    }
+  },
+  {
+    "file": "163-cr-color-panel.json",
+    "package": "comfyui-comfyroll-customnodes-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "image",
+      "width": 80,
+      "height": 64
+    }
+  },
+  {
+    "file": "164-aux-canny.json",
+    "package": "comfyui-controlnet-aux-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 64
+    }
+  },
+  {
+    "file": "165-fill-side-crop.json",
+    "package": "comfyui-fill-nodes-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 80,
+      "height": 64
+    }
+  },
+  {
+    "file": "166-jps-image-width.json",
+    "package": "comfyui-jps-nodes-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "text",
+      "contains": "112"
+    }
+  },
+  {
+    "file": "170-story-scene-text.json",
+    "package": "comfyui-storydiffusion-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "blue-river"
+    }
+  },
+  {
+    "file": "171-df-image-scale.json",
+    "package": "derfuu-comfyui-moddednodes-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 144,
+      "height": 96
+    }
+  },
+  {
+    "file": "173-icedit-diptych.json",
+    "package": "icedit-comfyui-official-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 1024,
+      "height": 256
+    }
+  },
+  {
+    "file": "174-h3-long-edge.json",
+    "package": "nanfeng-h3-comfyui-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 48
+    }
+  },
+  {
+    "file": "175-res4lyf-boundary-crop.json",
+    "package": "res4lyf-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 24,
+      "height": 32
+    }
   }
 ]

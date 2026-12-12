@@ -1,0 +1,45 @@
+{
+  "1": {
+    "class_type": "ExpData",
+    "inputs": {
+      "code1": 0,
+      "value1": 3.0,
+      "code2": 11,
+      "value2": -4.0,
+      "code3": 22,
+      "value3": 2.0,
+      "code4": 200,
+      "value4": 0.0,
+      "code5": 202,
+      "value5": 4.0
+    }
+  },
+  "2": {
+    "class_type": "ExpData",
+    "inputs": {
+      "code1": 0,
+      "value1": 3.0,
+      "code2": 11,
+      "value2": -4.0,
+      "code3": 22,
+      "value3": 2.0,
+      "code4": 200,
+      "value4": 0.0,
+      "code5": 202,
+      "value5": -4.0,
+      "add_exp": [
+        "1",
+        0
+      ]
+    }
+  },
+  "3": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "2",
+        0
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "1": {
+    "class_type": "Pre_Translate_prompt",
+    "inputs": {
+      "scene_prompts": "(Oak)quiet#blue-\n[NC]river",
+      "keep_character_name": false
+    }
+  },
+  "2": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "1",
+        0
+      ]
+    }
+  }
+}

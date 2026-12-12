@@ -1,0 +1,28 @@
+{
+  "1": {
+    "class_type": "PrimitiveString",
+    "inputs": {
+      "value": "keep-models-loaded"
+    }
+  },
+  "2": {
+    "class_type": "VRAMCleanup",
+    "inputs": {
+      "offload_model": false,
+      "offload_cache": false,
+      "anything": [
+        "1",
+        0
+      ]
+    }
+  },
+  "3": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "2",
+        0
+      ]
+    }
+  }
+}

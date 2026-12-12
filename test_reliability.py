@@ -1,0 +1,103 @@
+import copy
+from io import BytesIO
+import json
+import unittest
+from unittest.mock import Mock, patch
+from urllib.error import HTTPError
+
+import check
+import reliability as suite
+
+
+class ReliabilityTests(unittest.TestCase):
+    def setUp(self):
+        self.root = check.files()
+        self.index = {c["file"][:3]: (c, check.json_file(self.root/"workflows"/c["file"]))
+                      for c in check.json_file(self.root/"cases.json")}
+        self.api = Mock()
+        self.api.pending.return_value = 0
+
+    def test_negative_and_recovery(self):
+        saved = copy.deepcopy(self.index)
+        steps = list(suite.scenarios(self.index))
+        self.assertEqual(len(set(s[0] for s in steps)), 13)
+        for j, (name, case, graph, (_, node)) in enumerate(steps):
+            ref = case["file"][:3]
+            with self.subTest(name=name):
+                self.assertNotEqual(graph[node], saved[ref][1][node])
+                c, g = suite.recovery(self.index, ref, j+400)
+                self.assertEqual(c["package"], case["package"])
+                self.assertNotEqual(g, graph)
+                self.assertNotEqual(g, self.index[ref][1])
+                check.validate_graph(c, g)
+        self.assertEqual(saved, self.index)
+
+    def test_validation_requires_expected_code(self):
+        _, case, graph, expected = next(suite.scenarios(self.index))
+        info = {graph[case["target"]]["class_type"]: {"python_module": "custom_nodes."+case["package"]}}
+        for kind, result in [(expected[0], "rejected"), ("required_input_missing", "http_400")]:
+            body = {"error": {"type": "prompt_outputs_failed_validation"},
+                    "node_errors": {"1": {"errors": [{"type": kind}]}}}
+            self.api.call.side_effect = HTTPError("", 400, "", {}, BytesIO(json.dumps(body).encode()))
+            self.assertEqual(suite.execute(self.api, info, case, graph, expected)[0], result)
+
+    @patch("reliability.time.sleep")
+    def test_runtime_error_classification(self, _sleep):
+        _, case, graph, expected = list(suite.scenarios(self.index))[8]
+        info = {graph[case["target"]]["class_type"]: {"python_module": "custom_nodes."+case["package"]}}
+        for node, msg, result in [("1", "empty sigma list", "rejected"),
+                                 ("2", "empty sigma list", "node_execution"),
+                                 ("1", "CUDA out of memory", "memory_error")]:
+            err = dict(node_id=node, exception_type="ValueError", exception_message=msg)
+            self.api.call.side_effect = [{"prompt_id": "p"}, {"p": {"status": {
+                "messages": [["execution_error", err]]}}}]
+            self.assertEqual(suite.execute(self.api, info, case, graph, expected)[0], result)
+
+    def test_soak_is_bounded(self):
+        saved = copy.deepcopy(self.index)
+        runs = list(suite.variations(self.index, 50, 7654))
+        self.assertEqual(len(runs), 300)
+        self.assertEqual(len(set(json.dumps(g) for _, _, g in runs)), 300)
+        for _, case, graph in runs:
+            check.validate_graph(case, graph)
+            if case["file"].startswith("149"):
+                a = graph["1"]["inputs"]
+                self.assertEqual(a["batch_size"], case["expect"]["count"])
+                self.assertLessEqual(a["width"]*a["height"]*a["batch_size"], 1024*576*2)
+        self.assertEqual(self.index, saved)
+
+    def test_vae_shapes(self):
+        with self.assertRaisesRegex(RuntimeError, "missing_vae"):
+            list(suite.vae_cases(self.root, {}, 1, 0))
+        info = {"VAELoader": {"input": {"required": {"vae_name": [["ae.safetensors"]]}}},
+                "Apply CLAHE": {"python_module": "custom_nodes.comfyui-off-suite-offline"}}
+        rows = list(suite.vae_cases(self.root, info, 100, 999982))
+        self.assertEqual(len(rows), 400)
+        for _, _, case, graph in rows:
+            self.assertEqual(check.validate_graph(case, graph), "ImageScaleDownBy")
+            a = graph["1"]["inputs"]
+            self.assertTrue(0 <= a["color"] <= 0xffffff)
+            for key in ["width", "height"]:
+                self.assertEqual(a[key]//2, case["expect"][key])
+            self.assertEqual(a["batch_size"], case["expect"]["count"])
+
+    def test_stop_before_next_submission(self):
+        m = suite.Monitor(self.api, True)
+        base = dict(gpu_free=12*2**30, ram_free=8*2**30, current=2**30, limit=10*2**30, sec=0,
+                    pid1_start="1", events=dict(oom=0, oom_kill=0, max=0, high=0))
+        m.samples = [base]
+        m.ready()
+        for change in [dict(pid1_start="2"), dict(gpu_free=512), dict(ram_free=1024),
+                       dict(current=9*2**30), dict(events=dict(base["events"], oom=1)),
+                       dict(sec=-30)]:
+            m.samples = [base, dict(base, **change)]
+            with self.assertRaises(RuntimeError):
+                m.ready()
+        m.samples = [base]
+        self.api.pending.return_value = 1
+        with self.assertRaisesRegex(RuntimeError, "busy"):
+            m.ready()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,29 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 112,
+      "height": 80,
+      "batch_size": 1,
+      "color": 2985667
+    }
+  },
+  "2": {
+    "class_type": "Get Image Size (JPS)",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ]
+    }
+  },
+  "3": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "2",
+        0
+      ]
+    }
+  }
+}

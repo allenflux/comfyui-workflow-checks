@@ -1,0 +1,39 @@
+{
+  "1": {
+    "class_type": "Int",
+    "inputs": {
+      "Number": "-7"
+    }
+  },
+  "2": {
+    "class_type": "Float",
+    "inputs": {
+      "Number": "2.25"
+    }
+  },
+  "3": {
+    "class_type": "Operation",
+    "inputs": {
+      "A Type": "Int",
+      "B Type": "Float",
+      "Operation": "A*B",
+      "A - Int": [
+        "1",
+        0
+      ],
+      "B - Float": [
+        "2",
+        0
+      ]
+    }
+  },
+  "4": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "3",
+        1
+      ]
+    }
+  }
+}

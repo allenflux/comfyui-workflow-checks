@@ -1,0 +1,17 @@
+{
+  "1": {
+    "class_type": "T8PromptText",
+    "inputs": {
+      "text": "Clouds\n晚霞与湖面"
+    }
+  },
+  "2": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "1",
+        0
+      ]
+    }
+  }
+}

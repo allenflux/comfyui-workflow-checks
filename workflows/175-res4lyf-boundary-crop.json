@@ -1,0 +1,34 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 1,
+      "color": 2985667
+    }
+  },
+  "2": {
+    "class_type": "Image Crop Location Exact",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ],
+      "x": 72,
+      "y": 32,
+      "width": 32,
+      "height": 48,
+      "edge": "original"
+    }
+  },
+  "3": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "2",
+        0
+      ]
+    }
+  }
+}
