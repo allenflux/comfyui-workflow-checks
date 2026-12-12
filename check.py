@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import random
 import re
 import struct
 import sys
@@ -80,6 +81,277 @@ class API:
 
     def pending(self):
         return int(self.call("/prompt")["exec_info"]["queue_remaining"])
+
+    def free_cache(self, unload_models=False, settle_seconds=0.6):
+        """Request ComfyUI to reset its execution cache (and optionally unload models)."""
+        self.call("/free", {"unload_models": bool(unload_models), "free_memory": True}, binary=True)
+        if settle_seconds > 0:
+            time.sleep(settle_seconds)
+
+    def interrupt(self):
+        """Send an interrupt signal for the currently executing ComfyUI prompt."""
+        self.call("/interrupt", {}, binary=True)
+
+    def upload_image(self, raw_bytes, filename, image_type="input", overwrite=True):
+        """Upload an image via multipart/form-data to ComfyUI /upload/image."""
+        if not filename or "/" in filename or "\\" in filename:
+            raise ValueError("invalid_upload_filename")
+        boundary = "----ComfyWfCheck" + uuid4().hex
+        ext = Path(filename).suffix.lower()
+        mime = "image/jpeg" if ext in (".jpg", ".jpeg") else "image/webp" if ext == ".webp" else "image/png"
+        parts = [
+            (
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="image"; filename="{filename}"\r\n'
+                f"Content-Type: {mime}\r\n\r\n"
+            ).encode("utf-8") + raw_bytes + b"\r\n",
+            (
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="type"\r\n\r\n'
+                f"{image_type}\r\n"
+            ).encode("utf-8"),
+            (
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="overwrite"\r\n\r\n'
+                f"{'true' if overwrite else 'false'}\r\n"
+            ).encode("utf-8"),
+            f"--{boundary}--\r\n".encode("utf-8"),
+        ]
+        body = b"".join(parts)
+        headers = dict(self.headers)
+        headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
+        req = request.Request(self.base + "/upload/image", data=body, headers=headers, method="POST")
+        with self.opener.open(req, timeout=self.timeout) as resp:
+            data = resp.read(1024 * 1024)
+        return json.loads(data)
+
+
+EXTERNAL_CDN_RE = re.compile(
+    r"https?://(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|"
+    r"fonts\.googleapis\.com|fonts\.gstatic\.com|esm\.sh|cdn\.skypack\.dev|"
+    r"ajax\.googleapis\.com)/[^\s'\"`<>)]+",
+    re.IGNORECASE,
+)
+
+
+def generate_random_png(width, height, seed=None):
+    """Generate a valid textured RGB PNG (gradients + geometric shapes + noise) using stdlib only."""
+    width, height = int(width), int(height)
+    if width <= 0 or height <= 0 or width * height > 4096 * 4096:
+        raise ValueError("invalid_generated_image_size")
+    rng = random.Random(seed)
+    r0, g0, b0 = rng.randint(10, 220), rng.randint(10, 220), rng.randint(10, 220)
+    dr = rng.choice((-1, 1)) * rng.randint(1, 5)
+    dg = rng.choice((-1, 1)) * rng.randint(1, 5)
+    db = rng.choice((-1, 1)) * rng.randint(1, 5)
+    cell = rng.choice((4, 8, 12, 16))
+    # Pre-generate a few random colored rectangles for real edges and color variance
+    rects = []
+    for _ in range(5):
+        x1 = rng.randint(0, max(0, width - 1))
+        y1 = rng.randint(0, max(0, height - 1))
+        x2 = min(width, x1 + rng.randint(max(2, width // 8), max(3, width // 2)))
+        y2 = min(height, y1 + rng.randint(max(2, height // 8), max(3, height // 2)))
+        rects.append((x1, y1, x2, y2, rng.randint(0, 255), rng.randint(0, 255), rng.randint(0, 255)))
+
+    stride = width * 3
+    raw = bytearray((stride + 1) * height)
+    # Build base horizontal gradient + checkerboard strip once per 2*cell rows for speed
+    x_r = bytes(((r0 + x * dr) & 255) for x in range(width))
+    x_g = bytes(((g0 + x * dg) & 255) for x in range(width))
+    x_b = bytes(((b0 + x * db) & 255) for x in range(width))
+    noise_pool = rng.randbytes(max(256, stride))
+
+    for y in range(height):
+        row_off = y * (stride + 1)
+        raw[row_off] = 0  # PNG filter type 0 (None)
+        cy = (y // cell) & 1
+        y_shift = (y * 3) & 255
+        n_off = (y * 17) % max(1, len(noise_pool) - stride + 1)
+        idx = row_off + 1
+        for x in range(width):
+            chk = 40 if (((x // cell) & 1) ^ cy) else 0
+            nv = noise_pool[n_off + (x * 3) % stride] & 31
+            raw[idx] = (x_r[x] + y_shift + chk + nv) & 255
+            raw[idx + 1] = (x_g[x] + (y_shift >> 1) + (chk ^ 40) + nv) & 255
+            raw[idx + 2] = (x_b[x] + ((255 - y_shift) >> 1) + chk) & 255
+            idx += 3
+
+    for x1, y1, x2, y2, cr, cg, cb in rects:
+        if x2 <= x1 or y2 <= y1:
+            continue
+        span = bytes((cr, cg, cb)) * (x2 - x1)
+        for y in range(y1, y2):
+            start = y * (stride + 1) + 1 + x1 * 3
+            raw[start:start + len(span)] = span
+
+    def chunk(tag, body):
+        return (struct.pack(">I", len(body)) + tag + body
+                + struct.pack(">I", zlib.crc32(tag + body) & 0xffffffff))
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", ihdr)
+        + chunk(b"IDAT", zlib.compress(bytes(raw), level=1))
+        + chunk(b"IEND", b"")
+    )
+
+
+def fetch_image_from_url(url, timeout=20):
+    """Fetch a PNG/JPEG/WebP image from an external HTTP(S) URL (e.g. a storage relay)."""
+    parsed = parse.urlsplit(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username is not None:
+        raise ValueError("invalid_image_url")
+    req = request.Request(url, headers={"User-Agent": "ComfyUI-Workflow-Checks/1.0"})
+    opener = request.build_opener()
+    with opener.open(req, timeout=timeout) as resp:
+        raw = resp.read(16 * 1024 * 1024 + 1)
+    if len(raw) > 16 * 1024 * 1024 or len(raw) < 12:
+        raise ValueError("invalid_remote_image_size")
+    if raw[:8] == b"\x89PNG\r\n\x1a\n":
+        return raw, ".png"
+    if raw[:3] == b"\xff\xd8\xff":
+        return raw, ".jpg"
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return raw, ".webp"
+    raise ValueError("unsupported_remote_image_format")
+
+
+def randomize_image_graph(api, info, graph, seed, uploaded_cache=None, image_url=None):
+    """Replace EmptyImage source nodes with freshly uploaded random textured PNGs (or image_url).
+
+    Preserves exact (width, height, batch_size) when generating procedural PNGs and overwrites
+    fixed temporary filenames so disk usage on the ComfyUI host stays bounded.
+    """
+    mutated = json.loads(json.dumps(graph))
+    can_load = "LoadImage" in info
+    can_repeat = "RepeatImageBatch" in info
+    next_id = max((int(k) for k in mutated if k.isdecimal()), default=0) + 1
+    cache = uploaded_cache if uploaded_cache is not None else {}
+
+    for node_id in sorted(list(mutated.keys())):
+        node = mutated[node_id]
+        if node.get("class_type") != "EmptyImage":
+            continue
+        inp = node.get("inputs", {})
+        width = int(inp.get("width", 64))
+        height = int(inp.get("height", 64))
+        batch = int(inp.get("batch_size", 1))
+        if not can_load or (batch > 1 and not can_repeat):
+            inp["color"] = (seed + int(node_id) * 65537) & 0xffffff
+            continue
+
+        if image_url:
+            cache_key = ("url", image_url)
+            if cache_key not in cache:
+                raw, ext = fetch_image_from_url(image_url, timeout=api.timeout)
+                resp = api.upload_image(raw, f"_wf_check_url{ext}", image_type="input", overwrite=True)
+                cache[cache_key] = resp["name"]
+            uploaded_name = cache[cache_key]
+            use_scale = "ImageScale" in info
+        else:
+            cache_key = ("proc", width, height)
+            if cache_key not in cache:
+                png = generate_random_png(width, height, seed=seed ^ (width * 131 + height * 17))
+                resp = api.upload_image(png, f"_wf_check_rand_{width}x{height}.png", image_type="input", overwrite=True)
+                cache[cache_key] = resp["name"]
+            uploaded_name = cache[cache_key]
+            use_scale = False
+
+        if not use_scale and batch == 1:
+            mutated[node_id] = {"class_type": "LoadImage", "inputs": {"image": uploaded_name}}
+        elif use_scale and batch == 1:
+            load_id = str(next_id)
+            next_id += 1
+            mutated[load_id] = {"class_type": "LoadImage", "inputs": {"image": uploaded_name}}
+            mutated[node_id] = {
+                "class_type": "ImageScale",
+                "inputs": {
+                    "image": [load_id, 0],
+                    "upscale_method": "bilinear",
+                    "width": width,
+                    "height": height,
+                    "crop": "center",
+                },
+            }
+        elif not use_scale and batch > 1:
+            src_id = str(next_id)
+            next_id += 1
+            mutated[src_id] = {"class_type": "LoadImage", "inputs": {"image": uploaded_name}}
+            mutated[node_id] = {
+                "class_type": "RepeatImageBatch",
+                "inputs": {"image": [src_id, 0], "amount": batch},
+            }
+        else:
+            load_id = str(next_id)
+            scale_id = str(next_id + 1)
+            next_id += 2
+            mutated[load_id] = {"class_type": "LoadImage", "inputs": {"image": uploaded_name}}
+            mutated[scale_id] = {
+                "class_type": "ImageScale",
+                "inputs": {
+                    "image": [load_id, 0],
+                    "upscale_method": "bilinear",
+                    "width": width,
+                    "height": height,
+                    "crop": "center",
+                },
+            }
+            mutated[node_id] = {
+                "class_type": "RepeatImageBatch",
+                "inputs": {"image": [scale_id, 0], "amount": batch},
+            }
+    return mutated
+
+
+def check_extensions_offline(api, max_files=200):
+    """Audit /extensions JS/CSS assets for HTTP 200 availability and absence of external CDN URLs."""
+    exts = api.call("/extensions")
+    if not isinstance(exts, list):
+        raise ValueError("invalid_extensions_response")
+    # Prioritize custom node extensions over built-in /extensions/core/*
+    custom = [p for p in exts if isinstance(p, str) and not p.startswith("/extensions/core/")]
+    selected = custom[:max_files]
+    rows = []
+    for path in selected:
+        start = time.monotonic()
+        if not path.startswith("/"):
+            path = "/" + path
+        try:
+            raw = api.call(path, binary=True)
+            text = raw.decode("utf-8", errors="ignore")
+            matches = sorted(set(EXTERNAL_CDN_RE.findall(text)))
+            if matches:
+                rows.append(dict(
+                    group="extension",
+                    name=path,
+                    result="external_cdn_reference",
+                    seconds=round(time.monotonic() - start, 3),
+                    cdn_urls=matches[:5],
+                ))
+            else:
+                rows.append(dict(
+                    group="extension",
+                    name=path,
+                    result="pass",
+                    seconds=round(time.monotonic() - start, 3),
+                ))
+        except error.HTTPError as exc:
+            rows.append(dict(
+                group="extension",
+                name=path,
+                result=f"http_{exc.code}",
+                seconds=round(time.monotonic() - start, 3),
+            ))
+        except Exception as exc:
+            rows.append(dict(
+                group="extension",
+                name=path,
+                result=type(exc).__name__,
+                seconds=round(time.monotonic() - start, 3),
+            ))
+    return rows
 
 
 def check_png(raw, spec):
@@ -220,6 +492,16 @@ def check_catalog(info, packages):
     return rows
 
 
+def load_inventory_file(path):
+    """Load an inventory JSON in either {'packages': [{'name', 'class_types'}]} or {pkg: [...]} form."""
+    raw = json_file(path)
+    if isinstance(raw, dict) and isinstance(raw.get("packages"), list):
+        return {p["name"]: p.get("class_types", []) for p in raw["packages"]}
+    if isinstance(raw, dict):
+        return {k: v for k, v in raw.items() if isinstance(v, list)}
+    raise ValueError("invalid_inventory_format")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default=os.getenv("COMFY_URL", "http://127.0.0.1:8188"))
@@ -229,6 +511,16 @@ def main():
     parser.add_argument("--timeout", type=int, default=90)
     parser.add_argument("--require-cuda", action="store_true")
     parser.add_argument("--registration-only", action="store_true")
+    parser.add_argument("--bust-cache", action="store_true",
+                        help="Call POST /free before running workflows to clear ComfyUI execution cache")
+    parser.add_argument("--random-images", action="store_true",
+                        help="Replace EmptyImage sources with freshly generated textured PNGs uploaded to /upload/image")
+    parser.add_argument("--image-seed", type=int, default=None,
+                        help="Optional deterministic seed for --random-images")
+    parser.add_argument("--image-url", default=os.getenv("COMFY_RANDOM_IMAGE_URL", "").strip() or None,
+                        help="Optional HTTP(S) image URL (e.g. storage relay) to feed --random-images instead of procedural PNGs")
+    parser.add_argument("--check-extensions", action="store_true",
+                        help="Verify frontend /extensions JS/CSS assets load with HTTP 200 and contain no external CDN links")
     args = parser.parse_args()
     root = files()
     cases = json_file(root / "cases.json")
@@ -239,11 +531,13 @@ def main():
             parser.error("No matching case for one or more IDs")
     inventory = {}
     if args.inventory:
-        inventory = {p["name"]: p["class_types"] for p in json_file(args.inventory)["packages"]}
+        inventory = load_inventory_file(args.inventory)
     elif (root / "inventory.json").is_file():
-        inventory = json_file(root / "inventory.json")
+        inventory = load_inventory_file(root / "inventory.json")
     api = API(args.url, min(args.timeout, 30))
     rows, catalog, version = [], [], None
+    image_seed = args.image_seed if args.image_seed is not None else int(time.time() * 1000) % 2147483647
+    uploaded_cache = {}
     try:
         stats = api.call("/system_stats")
         version = stats["system"].get("comfyui_version", "unknown")
@@ -257,6 +551,19 @@ def main():
                 inventory.setdefault(c["package"], []).append(validate_graph(c, graph))
         catalog = check_catalog(info, inventory)
         print("CHECK", collections.Counter(x["result"] for x in catalog), flush=True)
+        if args.check_extensions:
+            ext_rows = check_extensions_offline(api)
+            print("EXTENSIONS", collections.Counter(x["result"] for x in ext_rows), flush=True)
+            rows.extend(ext_rows)
+        if args.bust_cache and not args.registration_only:
+            if api.pending():
+                print("BUST_CACHE skipped (server busy)", flush=True)
+            else:
+                api.free_cache(unload_models=False)
+                print("BUST_CACHE cleared execution cache", flush=True)
+        if args.random_images and not args.registration_only:
+            print("RANDOM_IMAGES enabled seed=", image_seed,
+                  "source=", ("url" if args.image_url else "procedural"), flush=True)
     except Exception as exc:
         rows.append(dict(name="connection", result="cuda_required" if str(exc) == "cuda_required" else type(exc).__name__))
         return summarize(rows, args.reports, [], version)
@@ -273,7 +580,15 @@ def main():
             elif info[cls].get("python_module") != "custom_nodes." + c["package"]:
                 result = "provider_conflict"
             elif not stop:
-                result = execute(api, c, graph, args.timeout)
+                run_graph = graph
+                if args.random_images:
+                    run_graph = randomize_image_graph(
+                        api, info, graph,
+                        seed=image_seed + int(filename[:3]) * 997,
+                        uploaded_cache=uploaded_cache,
+                        image_url=args.image_url,
+                    )
+                result = execute(api, c, run_graph, args.timeout)
         except error.HTTPError as exc:
             result = f"http_{exc.code}"
         except ValueError as exc:

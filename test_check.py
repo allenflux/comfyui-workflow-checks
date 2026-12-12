@@ -152,6 +152,82 @@ class Runner(unittest.TestCase):
                 self.assertEqual(suite.get("failures"), "1" if result == "missing" else "0")
                 self.assertEqual(suite.get("skipped"), "1" if result in {"busy", "cached", "stopped"} else "0")
 
+    def test_generate_random_png(self):
+        p1 = check.generate_random_png(96, 64, seed=101)
+        p2 = check.generate_random_png(96, 64, seed=202)
+        check.check_png(p1, {"width": 96, "height": 64})
+        check.check_png(p2, {"width": 96, "height": 64})
+        self.assertNotEqual(p1, p2)
+        with self.assertRaises(ValueError):
+            check.generate_random_png(0, 64, seed=1)
+
+    def test_randomize_image_graph(self):
+        class FakeUploadAPI:
+            timeout = 10
+            def __init__(self):
+                self.uploads = []
+            def upload_image(self, raw_bytes, filename, image_type="input", overwrite=True):
+                check.check_png(raw_bytes, {})
+                self.uploads.append((filename, image_type, overwrite))
+                return {"name": filename, "subfolder": "", "type": image_type}
+
+        api = FakeUploadAPI()
+        info = {"LoadImage": {}, "RepeatImageBatch": {}, "ImageScale": {}}
+        cases = {c["file"][:3]: c for c in check.json_file(ROOT / "cases.json")}
+
+        # batch_size == 1 (056)
+        c56 = cases["056"]
+        g56 = check.json_file(ROOT / "workflows" / c56["file"])
+        m56 = check.randomize_image_graph(api, info, g56, seed=42, uploaded_cache={})
+        self.assertEqual(m56["1"]["class_type"], "LoadImage")
+        self.assertEqual(check.validate_graph(c56, m56), "ImageResizeKJv2")
+
+        # batch_size > 1 (104)
+        c104 = cases["104"]
+        g104 = check.json_file(ROOT / "workflows" / c104["file"])
+        m104 = check.randomize_image_graph(api, info, g104, seed=43, uploaded_cache={})
+        self.assertEqual(m104["1"]["class_type"], "RepeatImageBatch")
+        self.assertEqual(m104["1"]["inputs"]["amount"], 2)
+        self.assertEqual(check.validate_graph(c104, m104), "VHS_DuplicateImages")
+
+        # External --image-url uses ImageScale to enforce target dimensions
+        with patch.object(check, "fetch_image_from_url", return_value=(sample_png(), ".png")):
+            m56_url = check.randomize_image_graph(api, info, g56, seed=44, uploaded_cache={},
+                                                  image_url="https://example.invalid/pic.png")
+        self.assertEqual(m56_url["1"]["class_type"], "ImageScale")
+        self.assertEqual(m56_url["1"]["inputs"]["width"], 64)
+        self.assertEqual(m56_url["1"]["inputs"]["height"], 64)
+        self.assertEqual(check.validate_graph(c56, m56_url), "ImageResizeKJv2")
+
+    def test_check_extensions_offline(self):
+        class FakeExtAPI:
+            def call(self, path, body=None, binary=False):
+                if path == "/extensions":
+                    return ["/extensions/core/app.js", "/extensions/custom_ok/ok.js", "/extensions/custom_cdn/bad.js"]
+                if path == "/extensions/custom_ok/ok.js":
+                    return b"console.log('local only');"
+                if path == "/extensions/custom_cdn/bad.js":
+                    return b"import 'https://cdn.jsdelivr.net/npm/three@0.162/build/three.module.js';"
+                raise AssertionError(path)
+
+        rows = check.check_extensions_offline(FakeExtAPI())
+        by_name = {r["name"]: r for r in rows}
+        self.assertNotIn("/extensions/core/app.js", by_name)
+        self.assertEqual(by_name["/extensions/custom_ok/ok.js"]["result"], "pass")
+        self.assertEqual(by_name["/extensions/custom_cdn/bad.js"]["result"], "external_cdn_reference")
+
+    def test_offline_172_inventory(self):
+        inv_path = ROOT / "inventories" / "offline-172.json"
+        self.assertTrue(inv_path.is_file())
+        inv = check.load_inventory_file(inv_path)
+        self.assertEqual(len(inv), 172)
+        for case in check.json_file(ROOT / "cases.json"):
+            pkg = case["package"]
+            if pkg in inv:
+                graph = check.json_file(ROOT / "workflows" / case["file"])
+                cls = graph[case["target"]]["class_type"]
+                self.assertIn(cls, inv[pkg], f"{pkg} missing target {cls} in offline-172.json")
+
 
 if __name__ == "__main__":
     unittest.main()

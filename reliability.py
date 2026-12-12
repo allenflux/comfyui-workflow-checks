@@ -41,9 +41,14 @@ def scenarios(index):
         yield name, case, graph, (reason, node)
 
 
-def variations(index, rounds, seed):
+def variations(index, rounds, seed, profile="standard"):
+    refs = ("149", "164", "101", "171", "175", "005")
+    if profile == "extended":
+        refs = refs + ("056", "104")
     for turn in range(rounds):
-        for ref in ("149", "164", "101", "171", "175", "005"):
+        for ref in refs:
+            if ref not in index:
+                continue
             original, src = index[ref]
             case, graph = copy.deepcopy((original, src))
             args = graph["1"]["inputs"]
@@ -56,7 +61,165 @@ def variations(index, rounds, seed):
                     width, height, batch = ((96,64,1), (320,192,2), (640,384,3), (1024,576,2))[turn % 4]
                     args.update(width=width, height=height, batch_size=batch)
                     case["expect"].update(width=width, height=height, count=batch)
+                elif ref == "056":
+                    width, height = ((128, 96), (256, 192), (512, 384), (384, 256))[turn % 4]
+                    graph[case["target"]]["inputs"].update(width=width, height=height)
+                    case["expect"].update(width=width, height=height)
+                elif ref == "104":
+                    mult = (2, 3, 4, 2)[turn % 4]
+                    graph[case["target"]]["inputs"]["multiply_by"] = mult
+                    case["expect"]["contains"] = str(args["batch_size"] * mult)
             yield turn + 1, case, graph
+
+
+def oom_guard_scenarios(index, info):
+    """Build real oversized-tensor boundary cases that must be rejected by _offline_memory preflight.
+
+    Inputs themselves are tiny (~0.75-3 MiB); only the target node's requested output exceeds
+    host RAM/VRAM (96-512 GiB) so a working preflight guard rejects cleanly in milliseconds
+    without allocating or triggering the container OOM killer.
+    """
+    candidates = [
+        (
+            "kj_resize_cpu_oom",
+            "056",
+            "comfyui-kjnodes-offline",
+            "ImageResizeKJv2",
+            {
+                "1": {"class_type": "EmptyImage", "inputs": {"width": 64, "height": 64, "batch_size": 64, "color": 123456}},
+                "2": {"class_type": "ImageResizeKJv2", "inputs": {
+                    "image": ["1", 0], "width": 16384, "height": 16384,
+                    "upscale_method": "bilinear", "keep_proportion": "stretch",
+                    "pad_color": "0, 0, 0", "crop_position": "center", "divisible_by": 2, "device": "cpu",
+                }},
+                "3": {"class_type": "PreviewImage", "inputs": {"images": ["2", 0]}},
+            },
+            "2",
+        ),
+        (
+            "kj_resize_gpu_oom",
+            "056",
+            "comfyui-kjnodes-offline",
+            "ImageResizeKJv2",
+            {
+                "1": {"class_type": "EmptyImage", "inputs": {"width": 64, "height": 64, "batch_size": 16, "color": 234567}},
+                "2": {"class_type": "ImageResizeKJv2", "inputs": {
+                    "image": ["1", 0], "width": 16384, "height": 16384,
+                    "upscale_method": "bilinear", "keep_proportion": "stretch",
+                    "pad_color": "0, 0, 0", "crop_position": "center", "divisible_by": 2, "device": "gpu",
+                }},
+                "3": {"class_type": "PreviewImage", "inputs": {"images": ["2", 0]}},
+            },
+            "2",
+        ),
+        (
+            "vhs_duplicate_oom",
+            "104",
+            "comfyui-videohelpersuite-offline",
+            "VHS_DuplicateImages",
+            {
+                "1": {"class_type": "EmptyImage", "inputs": {"width": 512, "height": 512, "batch_size": 1, "color": 345678}},
+                "2": {"class_type": "VHS_DuplicateImages", "inputs": {"images": ["1", 0], "multiply_by": 100000}},
+                "3": {"class_type": "PreviewImage", "inputs": {"images": ["2", 0]}},
+            },
+            "2",
+        ),
+        (
+            "essentials_transition_mask_oom",
+            "022",
+            "comfyui-essentials-offline",
+            "TransitionMask+",
+            {
+                "1": {"class_type": "TransitionMask+", "inputs": {
+                    "width": 8192, "height": 8192, "frames": 1000,
+                    "start_frame": 0, "end_frame": 1000,
+                    "transition_type": "horizontal slide", "timing_function": "linear",
+                }},
+                "2": {"class_type": "MaskToImage", "inputs": {"mask": ["1", 0]}},
+                "3": {"class_type": "PreviewImage", "inputs": {"images": ["2", 0]}},
+            },
+            "1",
+        ),
+        (
+            "essentials_mask_expand_oom",
+            "022",
+            "comfyui-essentials-offline",
+            "MaskExpandBatch+",
+            {
+                "1": {"class_type": "SolidMask", "inputs": {"value": 1.0, "width": 512, "height": 512}},
+                "2": {"class_type": "MaskExpandBatch+", "inputs": {"mask": ["1", 0], "size": 500000, "method": "repeat all"}},
+                "3": {"class_type": "MaskToImage", "inputs": {"mask": ["2", 0]}},
+                "4": {"class_type": "PreviewImage", "inputs": {"images": ["3", 0]}},
+            },
+            "2",
+        ),
+    ]
+    for name, recovery_ref, package, cls_name, graph, target_id in candidates:
+        if cls_name not in info:
+            continue
+        if recovery_ref not in index:
+            continue
+        case = dict(file=f"{recovery_ref}-{name}.json", package=package, target=target_id,
+                    output=str(max(int(k) for k in graph)), expect=dict(kind="image", width=64, height=64))
+        yield name, recovery_ref, case, graph, ("oom_guard", target_id)
+
+
+def config_contract_scenarios(info):
+    """Build safe missing-config / validation contract tests for sanitized offline API/service nodes.
+
+    Never sends real external network traffic: nodes that fall back to server env vars are only
+    invoked when their /object_info default is empty or via an explicit non-env input flag.
+    """
+    if "DreaminaSeedanceTextToVideo" in info:
+        graph = {
+            "1": {"class_type": "Simple String", "inputs": {"string": "contract test"}} if "Simple String" in info else None,
+            "2": {"class_type": "DreaminaSeedanceTextToVideo", "inputs": {
+                "prompt": ["1", 0] if "Simple String" in info else "contract test",
+                "base_url": "",
+                "aspect_ratio": "16:9",
+                "duration": 5,
+                "resolution": "720p",
+                "generate_audio": False,
+                "camera_fixed": False,
+                "seed": 1,
+                "poll_interval": 3.0,
+                "max_wait_time": 60,
+                "use_env_url": False,
+            }},
+            "3": {"class_type": "PreviewAny", "inputs": {"source": ["2", 3]}},
+        }
+        if graph["1"] is None:
+            del graph["1"]
+        if "PreviewAny" in info:
+            case = dict(file="901-dreamina-missing-config.json", package="comfyui-dreamina-seedance-offline",
+                        target="2", output="3", expect=dict(kind="text", contains="DREAMINA"))
+            yield "dreamina_missing_base_url", case, graph, ("config_contract", "2", r"DREAMINA_BASE_URL|base_url")
+
+    if "FacefusionAPINode" in info and "PreviewAny" in info:
+        req = info["FacefusionAPINode"].get("input", {}).get("required", {})
+        default_ep = ""
+        if isinstance(req.get("server_endpoint"), list) and len(req["server_endpoint"]) > 1 and isinstance(req["server_endpoint"][1], dict):
+            default_ep = str(req["server_endpoint"][1].get("default", "")).strip()
+        if not default_ep:
+            graph = {
+                "1": {"class_type": "FacefusionAPINode", "inputs": {
+                    "image_url": "", "video_url": "", "bid": "1", "fee": "1",
+                    "server_endpoint": "", "api_path": "/ai/face", "title": "contract", "timeout": 30,
+                }},
+                "2": {"class_type": "PreviewAny", "inputs": {"source": ["1", 0]}},
+            }
+            case = dict(file="902-facefusionapi-missing-config.json", package="comfyui-facefusionapi-node-offline",
+                        target="1", output="2", expect=dict(kind="text", contains="FACEFUSION"))
+            yield "facefusionapi_missing_endpoint", case, graph, ("config_contract", "1", r"FACEFUSION_API_ENDPOINT|server_endpoint")
+
+    if "AutomaticSpeakerSeparation" in info and "PreviewAny" in info:
+        graph = {
+            "1": {"class_type": "AutomaticSpeakerSeparation", "inputs": {"media_file": ""}},
+            "2": {"class_type": "PreviewAny", "inputs": {"source": ["1", 2]}},
+        }
+        case = dict(file="903-speaker-sep-empty-input.json", package="comfyui-speaker-separation-offline",
+                    target="1", output="2", expect=dict(kind="text", contains="音频"))
+        yield "speaker_sep_empty_media", case, graph, ("config_contract", "1", r"请提供音频或视频文件|media_file")
 
 
 def recovery(index, ref, seed):
@@ -81,16 +244,20 @@ def recovery(index, ref, seed):
         case["expect"]["contains"] = cues[0]["text"]
     else:
         a["color"] = seed & 0xffffff
-        case["expect"]["count"] = a["batch_size"]
+        if case["expect"]["kind"] == "image":
+            case["expect"]["count"] = a["batch_size"]
     return case, graph
 
 
-def vae_cases(root, info, rounds, seed):
+def vae_cases(root, info, rounds, seed, clahe_package="custom_nodes.comfyui-off-suite-offline"):
     graph = check.json_file(root/"examples"/"vae-roundtrip.json")
     name = graph["3"]["inputs"]["vae_name"]
     if name not in info.get("VAELoader", {}).get("input", {}).get("required", {}).get("vae_name", [[]])[0]:
         raise RuntimeError("missing_vae")
-    if info.get("Apply CLAHE", {}).get("python_module") != "custom_nodes.comfyui-off-suite-offline":
+    if clahe_package == "any":
+        if "Apply CLAHE" not in info:
+            raise RuntimeError("missing_clahe")
+    elif info.get("Apply CLAHE", {}).get("python_module") != clahe_package:
         raise RuntimeError("clahe_provider_conflict")
     for n in range(4 * rounds):
         w, h, b = ((256,192,1), (512,384,1), (768,512,1), (512,384,2))[n % 4]
@@ -116,6 +283,7 @@ class Monitor:
         self.version = s["system"].get("comfyui_version")
         m = dict(sec=round(time.monotonic()-self.start, 3), gpu_free=gpu["vram_free"],
                  gpu_total=gpu["vram_total"], ram_free=s["system"]["ram_free"],
+                 ram_total=s["system"].get("ram_total"),
                  torch_reserved=gpu.get("torch_vram_total"))
         if self.local:
             root = Path("/sys/fs/cgroup")
@@ -185,10 +353,20 @@ def execute(api, info, case, graph, expected=None):
             if not re.fullmatch(r"[A-Za-z_][a-zA-Z_0-9]{0,48}", kind):
                 kind = "Exception"
             patterns = dict(sigma="empty sigma list", float="invalid value provided for float",
-                            cues="invalid_request|json|cues", crop="invalid crop dimensions")
-            if re.search(r"out of memory|outofmemory|RAMPressureInterrupt",kind+" "+msg,re.I):
-                return "memory_error",kind
+                            cues="invalid_request|json|cues", crop="invalid crop dimensions",
+                            oom_guard=r"out of memory|outofmemory|RAMPressureInterrupt|MemoryBudgetExceeded|available.*budget|needs .* MiB")
             node = str(data.get("node_id"))
+            if expected and expected[0] == "oom_guard":
+                if node == expected[1] and re.search(patterns["oom_guard"], kind + " " + msg, re.I):
+                    return "rejected", f"oom_guard:{kind}:{node}"
+                return "unexpected_oom_error", kind + ":" + (node if node in graph else "?")
+            if expected and expected[0] == "config_contract":
+                pat = expected[2] if len(expected) > 2 else r"未配置|missing|empty"
+                if node == expected[1] and re.search(pat, msg, re.I):
+                    return "rejected", f"config_contract:{kind}:{node}"
+                return "unexpected_contract_error", kind + ":" + (node if node in graph else "?")
+            if re.search(r"out of memory|outofmemory|RAMPressureInterrupt|MemoryBudgetExceeded", kind+" "+msg, re.I):
+                return "memory_error",kind
             hit = (expected and expected[0] in patterns and node == expected[1]
                    and re.search(patterns[expected[0]], msg, re.I))
             return ("rejected" if hit else check.classify(msg)), kind + ":" + (node if node in graph else "?")
@@ -211,8 +389,20 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--url", default="http://127.0.0.1:8188")
     p.add_argument("--reports", type=Path, required=True)
-    p.add_argument("--mode", choices=["smoke","negative","soak","vae"], required=True)
+    p.add_argument("--mode", choices=["smoke","negative","soak","vae","oom_guard","config_contract"], required=True)
     p.add_argument("--rounds", type=int, default=6, choices=range(1,101), metavar="1..100")
+    p.add_argument("--soak-profile", choices=["standard", "extended"], default="standard",
+                   help="Soak workload mix: standard (6 core cases) or extended (adds KJNodes resize + VHS frame batch)")
+    p.add_argument("--random-images", action="store_true",
+                   help="Replace EmptyImage inputs in soak/smoke with freshly generated textured PNGs uploaded via /upload/image")
+    p.add_argument("--image-url", default=None,
+                   help="Optional HTTP(S) image URL to use with --random-images instead of procedural PNGs")
+    p.add_argument("--max-ram-drop-gib", type=float, default=2.0,
+                   help="Post-soak RAM leak threshold in GiB after cache free (0 to disable)")
+    p.add_argument("--max-vram-drop-gib", type=float, default=1.5,
+                   help="Post-soak VRAM leak threshold in GiB after cache free (0 to disable)")
+    p.add_argument("--clahe-package", default="custom_nodes.comfyui-off-suite-offline",
+                   help="Expected python_module for Apply CLAHE in vae mode, or 'any' to accept any registered provider")
     p.add_argument("--local-cgroup", action="store_true", help="Linux cgroup v2 in the same container as the server")
     opts = p.parse_args()
     if opts.local_cgroup and opts.url != "http://127.0.0.1:8188":
@@ -227,6 +417,7 @@ def main():
     watch = threading.Thread(target=monitor.watch,daemon=True)
     seed = int(time.time()*1000)%999983
     stop = None
+    leak_summary = {}
     def run(group, name, c, graph, expected=None, turn=0):
         monitor.ready()
         start = time.monotonic()
@@ -248,25 +439,65 @@ def main():
         watch.start()
         info = api.call("/object_info")
         if opts.mode == "vae":
-            for turn, name, case, graph in vae_cases(root, info, opts.rounds, seed):
+            for turn, name, case, graph in vae_cases(root, info, opts.rounds, seed, clahe_package=opts.clahe_package):
                 if run("vae", name, case, graph, turn=turn) != "pass":
                     raise RuntimeError("vae_case_failed")
                 time.sleep(.45)
         if opts.mode=="smoke":
+            uploaded_cache = {}
             for num, (case,graph) in index.items():
-                run("smoke",num,case,graph)
+                run_graph = check.randomize_image_graph(api, info, graph, seed + int(num) * 997,
+                                                        uploaded_cache=uploaded_cache, image_url=opts.image_url) if opts.random_images else graph
+                run("smoke",num,case,run_graph)
         if opts.mode=="negative":
             for j,(name,c,g,expected) in enumerate(scenarios(index)):
                 run("negative", name,c,g,expected)
                 recover, graph = recovery(index, c["file"][:3], seed+j)
                 if run("recovery",name+"_recovery",recover,graph)!="pass":
                     raise RuntimeError("recovery_failed")
+        if opts.mode=="oom_guard":
+            guard_cases = list(oom_guard_scenarios(index, info))
+            if not guard_cases:
+                raise RuntimeError("no_oom_guard_targets_installed")
+            for j, (name, recovery_ref, c, g, expected) in enumerate(guard_cases):
+                res = run("oom_guard", name, c, g, expected)
+                if res != "rejected":
+                    raise RuntimeError(f"oom_guard_not_rejected:{name}:{res}")
+                recover, rgraph = recovery(index, recovery_ref, seed + 100 + j)
+                if run("recovery", name + "_recovery", recover, rgraph) != "pass":
+                    raise RuntimeError(f"oom_guard_recovery_failed:{name}")
+        if opts.mode=="config_contract":
+            contract_cases = list(config_contract_scenarios(info))
+            if not contract_cases:
+                print("config_contract: no eligible unconfigured sanitized nodes installed; skipping", flush=True)
+            for j, (name, c, g, expected) in enumerate(contract_cases):
+                res = run("config_contract", name, c, g, expected)
+                if res != "rejected":
+                    raise RuntimeError(f"config_contract_not_rejected:{name}:{res}")
+                recover, rgraph = recovery(index, "005", seed + 200 + j)
+                if run("recovery", name + "_recovery", recover, rgraph) != "pass":
+                    raise RuntimeError(f"config_contract_recovery_failed:{name}")
         if opts.mode=="soak":
-            for turn,c,g in variations(index,opts.rounds,seed):
-                if run("soak",str(turn)+"-"+c["file"][:3],c,g,turn=turn)!="pass":
+            api.free_cache(unload_models=False)
+            baseline = monitor.sample()
+            for idx_i, (turn, c, g) in enumerate(variations(index, opts.rounds, seed, profile=opts.soak_profile)):
+                run_graph = (check.randomize_image_graph(api, info, g, seed + idx_i * 7919,
+                                                         uploaded_cache=None, image_url=opts.image_url)
+                             if opts.random_images else g)
+                if run("soak", str(turn)+"-"+c["file"][:3], c, run_graph, turn=turn) != "pass":
                     raise RuntimeError("soak_case_failed")
                 time.sleep(.35)
-            time.sleep(8)
+            api.free_cache(unload_models=False, settle_seconds=3.0)
+            after = monitor.sample()
+            ram_drop_gib = round((baseline["ram_free"] - after["ram_free"]) / 2**30, 3)
+            vram_drop_gib = round((baseline["gpu_free"] - after["gpu_free"]) / 2**30, 3)
+            leak_summary = dict(ram_drop_gib=ram_drop_gib, vram_drop_gib=vram_drop_gib,
+                                max_ram_drop_gib=opts.max_ram_drop_gib, max_vram_drop_gib=opts.max_vram_drop_gib)
+            print("LEAK_CHECK", leak_summary, flush=True)
+            if opts.max_ram_drop_gib > 0 and ram_drop_gib > opts.max_ram_drop_gib:
+                raise RuntimeError(f"ram_leak_suspected_{ram_drop_gib}GiB")
+            if opts.max_vram_drop_gib > 0 and vram_drop_gib > opts.max_vram_drop_gib:
+                raise RuntimeError(f"vram_leak_suspected_{vram_drop_gib}GiB")
         monitor.sample()
         monitor.ready()
     except Exception as exc:
@@ -275,7 +506,7 @@ def main():
         monitor.stop.set()
         if watch.is_alive():
             watch.join(22)
-        results=dict(mode=opts.mode,seed=seed,records=records,samples=monitor.samples,stop=stop)
+        results=dict(mode=opts.mode,seed=seed,records=records,samples=monitor.samples,leak=leak_summary,stop=stop)
         (opts.reports/"metrics.json").write_text(json.dumps(results,indent=1)+"\n")
     print("RUN",opts.mode,len(records),dict(collections.Counter(r["result"] for r in records)),stop)
     print("samples",len(monitor.samples),"elapsed",round(time.monotonic() - monitor.start, 3))

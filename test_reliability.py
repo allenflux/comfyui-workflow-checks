@@ -98,6 +98,63 @@ class ReliabilityTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "busy"):
             m.ready()
 
+    @patch("reliability.time.sleep")
+    def test_oom_guard_scenarios_and_classification(self, _sleep):
+        info = {
+            "ImageResizeKJv2": {"python_module": "custom_nodes.comfyui-kjnodes-offline"},
+            "VHS_DuplicateImages": {"python_module": "custom_nodes.comfyui-videohelpersuite-offline"},
+            "TransitionMask+": {"python_module": "custom_nodes.comfyui-essentials-offline"},
+            "MaskExpandBatch+": {"python_module": "custom_nodes.comfyui-essentials-offline"},
+        }
+        items = list(suite.oom_guard_scenarios(self.index, info))
+        self.assertEqual(len(items), 5)
+        for j, (name, rec_ref, case, graph, expected) in enumerate(items):
+            with self.subTest(name=name):
+                rec_case, rec_graph = suite.recovery(self.index, rec_ref, 500 + j)
+                check.validate_graph(rec_case, rec_graph)
+                if rec_case["expect"]["kind"] == "text":
+                    self.assertNotIn("count", rec_case["expect"])
+                err = dict(node_id=expected[1], exception_type="RAMPressureInterrupt",
+                           exception_message="ImageResizeKJv2 needs 393216.0 MiB, available budget is 100000.0 MiB")
+                self.api.call.side_effect = [{"prompt_id": "p"}, {"p": {"status": {
+                    "messages": [["execution_error", err]]}}}]
+                self.assertEqual(suite.execute(self.api, info, case, graph, expected)[0], "rejected")
+
+    @patch("reliability.time.sleep")
+    def test_config_contract_scenarios(self, _sleep):
+        info = {
+            "PreviewAny": {},
+            "Simple String": {},
+            "DreaminaSeedanceTextToVideo": {"python_module": "custom_nodes.comfyui-dreamina-seedance-offline"},
+            "FacefusionAPINode": {
+                "python_module": "custom_nodes.comfyui-facefusionapi-node-offline",
+                "input": {"required": {"server_endpoint": ["STRING", {"default": "https://configured.invalid"}]}},
+            },
+            "AutomaticSpeakerSeparation": {"python_module": "custom_nodes.comfyui-speaker-separation-offline"},
+        }
+        items = list(suite.config_contract_scenarios(info))
+        names = [x[0] for x in items]
+        self.assertIn("dreamina_missing_base_url", names)
+        self.assertIn("speaker_sep_empty_media", names)
+        # Configured FacefusionAPINode must be skipped so we never hit a live external endpoint
+        self.assertNotIn("facefusionapi_missing_endpoint", names)
+        name, case, graph, expected = items[0]
+        err = dict(node_id=expected[1], exception_type="ValueError",
+                   exception_message="缺少配置 DREAMINA_BASE_URL")
+        self.api.call.side_effect = [{"prompt_id": "p"}, {"p": {"status": {
+            "messages": [["execution_error", err]]}}}]
+        self.assertEqual(suite.execute(self.api, info, case, graph, expected)[0], "rejected")
+
+    def test_extended_soak_profile_and_vae_any_clahe(self):
+        runs = list(suite.variations(self.index, 2, 1234, profile="extended"))
+        self.assertEqual(len(runs), 16)
+        for _, case, graph in runs:
+            check.validate_graph(case, graph)
+        info = {"VAELoader": {"input": {"required": {"vae_name": [["ae.safetensors"]]}}},
+                "Apply CLAHE": {"python_module": "custom_nodes.other-pack"}}
+        rows = list(suite.vae_cases(self.root, info, 1, 7, clahe_package="any"))
+        self.assertEqual(len(rows), 4)
+
 
 if __name__ == "__main__":
     unittest.main()

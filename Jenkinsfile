@@ -9,8 +9,8 @@ pipeline {
     parameters {
         string(name: 'COMFY_URL', defaultValue: '', trim: true,
                description: '私有测试实例的 ComfyUI API 根地址。请勿填写密钥、登录页或终端地址。')
-        choice(name: 'TEST_MODE', choices: ['standard', 'negative', 'soak', 'vae'],
-               description: '默认执行常规冒烟。异常恢复、重复执行和 VAE 测试限空闲 CUDA 实例，后三项不可使用 ONLY 或 REGISTRATION_ONLY。')
+        choice(name: 'TEST_MODE', choices: ['standard', 'oom_guard', 'negative', 'soak', 'vae', 'config_contract'],
+               description: '默认执行常规冒烟。oom_guard 验证大张量内存熔断与恢复；negative/soak/vae/config_contract 限空闲 CUDA 实例。')
         string(name: 'SOAK_ROUNDS', defaultValue: '6', trim: true,
                description: 'soak 和 vae 的轮数，1 至 100。vae 每轮 4 组，需要 ae.safetensors。')
         string(name: 'ONLY', defaultValue: '', trim: true,
@@ -19,6 +19,14 @@ pipeline {
                      description: '仅核对注册信息，不提交工作流。')
         booleanParam(name: 'REQUIRE_CUDA', defaultValue: false,
                      description: 'standard 模式要求服务端报告可用的 CUDA 设备。其余模式始终要求 CUDA。')
+        booleanParam(name: 'BUST_CACHE', defaultValue: true,
+                     description: 'standard 模式运行前调用 /free 清理服务端执行缓存，避免命中 cached 跳过真执行。')
+        booleanParam(name: 'RANDOM_IMAGES', defaultValue: true,
+                     description: '为含图工作流动态生成随机纹理 PNG 并通过 /upload/image 注入，替代纯色 EmptyImage。')
+        string(name: 'INVENTORY_FILE', defaultValue: '', trim: true,
+               description: '可选：指定部署清单 JSON（如 inventories/offline-172.json）检查全量 172 包注册状态。')
+        booleanParam(name: 'CHECK_EXTENSIONS', defaultValue: false,
+                     description: 'standard 模式下额外巡检前端 /extensions 静态资源是否返回 200 且无外网 CDN 引用。')
     }
 
     stages {
@@ -55,9 +63,21 @@ case "$TEST_MODE" in
         if [ "$REQUIRE_CUDA" = true ]; then
             set -- "$@" --require-cuda
         fi
+        if [ "${BUST_CACHE:-false}" = true ]; then
+            set -- "$@" --bust-cache
+        fi
+        if [ "${RANDOM_IMAGES:-false}" = true ]; then
+            set -- "$@" --random-images
+        fi
+        if [ -n "${INVENTORY_FILE:-}" ]; then
+            set -- "$@" --inventory "$INVENTORY_FILE"
+        fi
+        if [ "${CHECK_EXTENSIONS:-false}" = true ]; then
+            set -- "$@" --check-extensions
+        fi
         python3 -B check.py "$@"
         ;;
-    negative|soak|vae)
+    negative|soak|vae|oom_guard|config_contract)
         if [ -n "$ONLY" ] || [ "$REGISTRATION_ONLY" != false ]; then
             echo 'ONLY 和 REGISTRATION_ONLY 仅适用于 standard。未提交测试。' >&2
             exit 2
@@ -66,7 +86,11 @@ case "$TEST_MODE" in
             [1-9]|[1-9][0-9]|100) ;;
             *) echo 'SOAK_ROUNDS 必须是 1 至 100 的整数。' >&2; exit 2 ;;
         esac
-        python3 -B reliability.py --mode "$TEST_MODE" --url "$COMFY_URL" --rounds "$SOAK_ROUNDS" --reports "$report_dir"
+        set -- --mode "$TEST_MODE" --url "$COMFY_URL" --rounds "$SOAK_ROUNDS" --reports "$report_dir"
+        if [ "$TEST_MODE" = soak ] && [ "${RANDOM_IMAGES:-false}" = true ]; then
+            set -- "$@" --random-images
+        fi
+        python3 -B reliability.py "$@"
         test -s "$report_dir/metrics.json"
         ;;
     *) echo '未知的 TEST_MODE。未提交测试。' >&2; exit 2 ;;

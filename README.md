@@ -96,4 +96,16 @@ python3 -B reliability.py --mode vae --url "$COMFY_URL" --rounds 1 --reports rep
 
 [workflows](workflows/) 中的文件是 API 格式的节点图。新增用例时，请选用可重复生成的合成数据，让目标节点的输出实际连接到 `PreviewImage` 或 `PreviewAny`，并在 [cases.json](cases.json) 声明文件名、包名、目标和预览节点编号，以及尺寸或文本断言。提交前运行本地自检。
 
-若要覆盖没有安全执行用例的包，可在私有环境中用 `--inventory` 指定部署清单。该文件的 `packages` 数组中每项包含 `name` 和 `class_types`，后者为节点 ID 列表。仓库根目录若存在 `inventory.json`，其格式应为包名到节点 ID 列表的映射。显式清单优先，空列表会被跳过。提供清单后，`--only` 只筛选执行用例，注册检查仍覆盖清单中的全部非空项。请将私有部署清单保存在仓库之外。
+若要覆盖没有安全执行用例的包，可在私有环境中用 `--inventory` 指定部署清单。该文件的 `packages` 数组中每项包含 `name` 和 `class_types`，后者为节点 ID 列表。仓库根目录若存在 `inventory.json`，其格式应为包名到节点 ID 列表的映射。显式清单优先，空列表会被跳过。提供清单后，`--only` 只筛选执行用例，注册检查仍覆盖清单中的全部非空项。仓库已内置 `inventories/offline-172.json`（覆盖全部 172 个离线节点包），可按需通过 `--inventory inventories/offline-172.json` 启用。
+
+## 增强能力（缓存刷新、随机纹理图、OOM 边界保护与内存泄漏检测）
+
+- **防缓存真执行（`--bust-cache`）**：在 `check.py` 运行前调用 `POST /free` 清理 ComfyUI 执行缓存，避免常驻实例命中 `cached` 跳过真实执行。
+- **随机纹理图输入（`--random-images` / `--image-url`）**：
+  - 默认使用纯 Python 标准库实时生成带渐变、几何色块与高频纹理的随机 PNG，通过 `POST /upload/image` 覆盖写入固定临时文件名（不堆积磁盘），并将工作流中的 `EmptyImage` 替换为 `LoadImage`（批次 > 1 自动衔接 `RepeatImageBatch`）。
+  - 如需使用自有 HTTP 存储服务中的图片，可额外传入 `--image-url <URL>`（或环境变量 `COMFY_RANDOM_IMAGE_URL`），runner 会自动下载上传并通过核心 `ImageScale` 节点适配到工作流目标分辨率。
+- **前端离线资源巡检（`--check-extensions`）**：拉取 `/extensions` 列表，校验非核心扩展 JS/CSS 返回 HTTP 200 且不含常见外网 CDN 链接。
+- **真实 OOM 边界预检（`reliability.py --mode oom_guard`）**：向 `ImageResizeKJv2`（CPU/GPU）、`VHS_DuplicateImages`、`TransitionMask+`、`MaskExpandBatch+` 发送极小输入但输出需求 96–512 GiB 的边界请求，断言 `_offline_memory` 预检毫秒级优雅拒绝且随后正常恢复工作流通过。
+- **脱敏缺失配置契约（`reliability.py --mode config_contract`）**：安全校验已安装的脱敏 API/媒体节点在缺配置或空输入时快速返回明确报错，不发起真实外部请求。
+- **Soak 内存泄漏净增量检测**：`reliability.py --mode soak` 支持 `--soak-profile extended`（新增 KJNodes 缩放 + VHS 帧批处理）、`--random-images`，并在前后释放缓存对比 RAM/VRAM 净下降量（`--max-ram-drop-gib` / `--max-vram-drop-gib`）。
+- **VAE 模式提供方配置**：`reliability.py --mode vae` 新增 `--clahe-package any`，可兼容未安装 `comfyui-off-suite-offline` 但安装了其他 `Apply CLAHE` 节点的环境。
