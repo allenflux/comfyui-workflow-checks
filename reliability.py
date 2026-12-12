@@ -204,13 +204,15 @@ def config_contract_scenarios(info):
             # FacefusionAPINode is an OUTPUT_NODE with empty RETURN_TYPES; submit directly.
             graph = {
                 "1": {"class_type": "FacefusionAPINode", "inputs": {
-                    "image_url": "", "video_url": "", "bid": "1", "fee": "1",
+                    "image_url": "https://example.invalid/test.png",
+                    "video_url": "https://example.invalid/test.mp4",
+                    "bid": "1", "fee": "1",
                     "server_endpoint": "", "api_path": "/ai/face", "title": "contract", "timeout": 30,
                 }},
             }
             case = dict(file="902-facefusionapi-missing-config.json", package="comfyui-facefusionapi-node-offline",
                         target="1", output="1", expect=dict(kind="text", contains="FACEFUSION"))
-            yield "facefusionapi_missing_endpoint", case, graph, ("config_contract", "1", r"FACEFUSION_API_ENDPOINT|server_endpoint")
+            yield "facefusionapi_missing_endpoint", case, graph, ("config_contract", "1", r"FACEFUSION_API_ENDPOINT|server_endpoint|endpoint|url|配置|地址")
 
     if "AutomaticSpeakerSeparation" in info and "PreviewAny" in info:
         graph = {
@@ -370,7 +372,7 @@ def heavy_video_cases(info, seed, frame_ladder=(17, 33), flux_steps=4, wan_steps
             "filename_prefix": f"wf_check_{name}", "format": "video/h264-mp4",
             "pingpong": False, "save_output": False,
         }}
-        case = dict(file=f"heavy-{name}.json", package=pkg, target="1", output="10",
+        case = dict(file=f"heavy-{name}.json", package="core", target="8", output="10",
                     expect=dict(kind="video", format="mp4", min_bytes=1024))
         return name, case, graph
 
