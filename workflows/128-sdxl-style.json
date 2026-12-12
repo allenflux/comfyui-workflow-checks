@@ -1,0 +1,23 @@
+{
+  "1": {
+    "class_type": "SDXLPromptStylerAdvanced",
+    "inputs": {
+      "text_positive_g": "paper lantern",
+      "text_positive_l": "evening",
+      "text_negative": "noise",
+      "style": "base",
+      "negative_prompt_to": "Both",
+      "copy_to_l": false,
+      "log_prompt": false
+    }
+  },
+  "2": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "1",
+        0
+      ]
+    }
+  }
+}

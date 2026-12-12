@@ -1,0 +1,19 @@
+{
+  "1": {
+    "class_type": "CM_IntBinaryOperation",
+    "inputs": {
+      "op": "Mul",
+      "a": 7,
+      "b": 6
+    }
+  },
+  "2": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "1",
+        0
+      ]
+    }
+  }
+}

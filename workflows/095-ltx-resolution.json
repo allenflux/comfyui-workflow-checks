@@ -1,0 +1,33 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 128,
+      "height": 128,
+      "batch_size": 1,
+      "color": 2383504
+    }
+  },
+  "2": {
+    "class_type": "SulphurLTXResolutionAdapter",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ],
+      "scaling_mode": "Calculate Exact",
+      "target_pixel_count": 65536,
+      "upscale_target": "none",
+      "round_to": 32
+    }
+  },
+  "3": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "2",
+        6
+      ]
+    }
+  }
+}

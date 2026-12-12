@@ -1,0 +1,33 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 80,
+      "height": 80,
+      "batch_size": 1,
+      "color": 4358356
+    }
+  },
+  "3": {
+    "class_type": "ImageSizeAdjuster",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ],
+      "divisible_by": 32,
+      "adjustment_mode": "crop",
+      "scale_by": 1.0,
+      "pad_color": "black"
+    }
+  },
+  "5": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "3",
+        0
+      ]
+    }
+  }
+}

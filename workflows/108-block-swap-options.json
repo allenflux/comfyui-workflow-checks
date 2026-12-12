@@ -1,0 +1,19 @@
+{
+  "1": {
+    "class_type": "WanAnimatePlus BlockSwap",
+    "inputs": {
+      "blocks_to_swap": 3,
+      "offload_img_emb": false,
+      "offload_txt_emb": false
+    }
+  },
+  "2": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "1",
+        0
+      ]
+    }
+  }
+}

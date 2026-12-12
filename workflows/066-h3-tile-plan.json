@@ -1,0 +1,22 @@
+{
+  "3": {
+    "class_type": "MMH3SpatialSplitParamsV10",
+    "inputs": {
+      "overlap_ratio": 0.25,
+      "fade_ratio": 0.5,
+      "min_tile_size": 256,
+      "seam_denoise": 1.0,
+      "tile_width": 320,
+      "tile_height": 256
+    }
+  },
+  "5": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "3",
+        1
+      ]
+    }
+  }
+}

@@ -1,0 +1,849 @@
+[
+  {
+    "file": "001-person-background-mask.json",
+    "package": "a-person-mask-generator-offline",
+    "target": "2",
+    "output": "4",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "002-simple-string.json",
+    "package": "cg-use-everywhere-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "smoke-test"
+    }
+  },
+  {
+    "file": "003-boolean-not.json",
+    "package": "comfy-mtb-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "True"
+    }
+  },
+  {
+    "file": "005-integer-product.json",
+    "package": "comfymath-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "42"
+    }
+  },
+  {
+    "file": "006-latent-keyframes.json",
+    "package": "comfyui-advanced-controlnet-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "LatentKeyframeGroup"
+    }
+  },
+  {
+    "file": "009-image-scale-down.json",
+    "package": "comfyui-art-venture-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 48,
+      "height": 32
+    }
+  },
+  {
+    "file": "012-autocrop-empty-scene.json",
+    "package": "comfyui-autocropfaces-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "015-blend-inpaint.json",
+    "package": "comfyui-brushnet-offline",
+    "target": "4",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "016-measure-width.json",
+    "package": "comfyui-crystools-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "text",
+      "contains": "96"
+    }
+  },
+  {
+    "file": "017-fallback-image.json",
+    "package": "comfyui-custom-switch-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "020-bounding-box-parser.json",
+    "package": "comfyui-easy-sam3-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "\"endX\": 72"
+    }
+  },
+  {
+    "file": "021-easy-integer-add.json",
+    "package": "comfyui-easy-use-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "41"
+    }
+  },
+  {
+    "file": "022-image-flip.json",
+    "package": "comfyui-essentials-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "025-pixart-resolution.json",
+    "package": "comfyui-extramodels-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "1024"
+    }
+  },
+  {
+    "file": "026-detector-options.json",
+    "package": "comfyui-facefusion-node-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "180"
+    }
+  },
+  {
+    "file": "032-loss-options.json",
+    "package": "comfyui-fluxtrainer-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "\"huber_scale\": 1.75"
+    }
+  },
+  {
+    "file": "034-frame-count-conversion.json",
+    "package": "comfyui-frame-interpolation-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "7"
+    }
+  },
+  {
+    "file": "035-select-frames.json",
+    "package": "comfyui-frameskipping-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "text",
+      "contains": "2"
+    }
+  },
+  {
+    "file": "037-metadata-default.json",
+    "package": "comfyui-get-meta-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "text",
+      "contains": "True"
+    }
+  },
+  {
+    "file": "040-duplicate-batch.json",
+    "package": "comfyui-haigc-toolkit-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "text",
+      "contains": "6"
+    }
+  },
+  {
+    "file": "041-haku-flip.json",
+    "package": "comfyui-hakuimg-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "042-png-in-memory.json",
+    "package": "comfyui-image-compressor-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 48,
+      "height": 32
+    }
+  },
+  {
+    "file": "043-constant-rgb.json",
+    "package": "comfyui-image-filters-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "044-integer-literal.json",
+    "package": "comfyui-image-saver-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "137"
+    }
+  },
+  {
+    "file": "046-impact-add-masks.json",
+    "package": "comfyui-impact-pack-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 64
+    }
+  },
+  {
+    "file": "048-context-patch-mode.json",
+    "package": "comfyui-in-context-lora-utils-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "text",
+      "contains": "patch_bottom"
+    }
+  },
+  {
+    "file": "049-inpaint-crop-stitch.json",
+    "package": "comfyui-inpaint-cropandstitch-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 64
+    }
+  },
+  {
+    "file": "050-inpaint-masked-fill.json",
+    "package": "comfyui-inpaint-nodes-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 64
+    }
+  },
+  {
+    "file": "051-inspire-image-batch.json",
+    "package": "comfyui-inspire-pack-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 64
+    }
+  },
+  {
+    "file": "054-ipadapter-vision-crop.json",
+    "package": "comfyui-ipadapter-plus-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 224,
+      "height": 224
+    }
+  },
+  {
+    "file": "055-orbit-camera-poses.json",
+    "package": "comfyui-jakeupgrade-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "text",
+      "contains": "35.0"
+    }
+  },
+  {
+    "file": "056-kj-resize.json",
+    "package": "comfyui-kjnodes-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "058-layer-negative.json",
+    "package": "comfyui-layerstyle-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 64
+    }
+  },
+  {
+    "file": "059-liveportrait-keypoints.json",
+    "package": "comfyui-liveportraitkj-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 64
+    }
+  },
+  {
+    "file": "061-trigger-words-concat.json",
+    "package": "comfyui-lora-auto-trigger-words-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "text",
+      "contains": "lunar rover"
+    }
+  },
+  {
+    "file": "062-reverse-frames.json",
+    "package": "comfyui-mediamixer-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 64
+    }
+  },
+  {
+    "file": "063-minicpm-image-batch.json",
+    "package": "comfyui-minicpm-v-2-6-int4-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 64
+    }
+  },
+  {
+    "file": "064-h3-trim.json",
+    "package": "comfyui-minimax-h3-audio-t8-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 64
+    }
+  },
+  {
+    "file": "066-h3-tile-plan.json",
+    "package": "comfyui-minimax-h3-latent-upscaler-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "text",
+      "contains": "320x256"
+    }
+  },
+  {
+    "file": "067-remover-grid-crop.json",
+    "package": "comfyui-minimax-remover-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 64
+    }
+  },
+  {
+    "file": "068-h3-finite-trim.json",
+    "package": "comfyui-minimaxh3-director-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 64
+    }
+  },
+  {
+    "file": "070-mx-integer-slider.json",
+    "package": "comfyui-mxtoolkit-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "text",
+      "contains": "37"
+    }
+  },
+  {
+    "file": "072-netdist-image-batch.json",
+    "package": "comfyui-netdist-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 64
+    }
+  },
+  {
+    "file": "073-ttp-template.json",
+    "package": "comfyui-object-migration-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "text",
+      "contains": "sun|sky|sea"
+    }
+  },
+  {
+    "file": "074-painter-resize.json",
+    "package": "comfyui-painternodes-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 96
+    }
+  },
+  {
+    "file": "077-stash-passthrough.json",
+    "package": "comfyui-prompt-stash-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "text",
+      "contains": "rosebud"
+    }
+  },
+  {
+    "file": "078-pulid-options.json",
+    "package": "comfyui-pulid-flux-ll-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "text",
+      "contains": "right-left"
+    }
+  },
+  {
+    "file": "079-pose-canvas.json",
+    "package": "comfyui-qwen2-1pose-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "text",
+      "contains": "512"
+    }
+  },
+  {
+    "file": "080-qwen-image-descriptor.json",
+    "package": "comfyui-qwen3-vl-instruct-abliterated-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "text",
+      "contains": "synthetic-marker.png"
+    }
+  },
+  {
+    "file": "081-reactor-duplicate.json",
+    "package": "comfyui-reactor-node-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 64
+    }
+  },
+  {
+    "file": "083-rmbg-color-mask.json",
+    "package": "comfyui-rmbg-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 64
+    }
+  },
+  {
+    "file": "085-scail-segment-plan.json",
+    "package": "comfyui-scail2-multi-cond-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "text",
+      "contains": "\"total_frames\": 98"
+    }
+  },
+  {
+    "file": "086-scene-slice.json",
+    "package": "comfyui-scene-h3-bridge-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "text",
+      "contains": "3"
+    }
+  },
+  {
+    "file": "087-detect-scenes.json",
+    "package": "comfyui-scenedetect-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 64
+    }
+  },
+  {
+    "file": "089-seedvr-compile-options.json",
+    "package": "comfyui-seedvr2-videoupscaler-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "text",
+      "contains": "inductor"
+    }
+  },
+  {
+    "file": "090-sam2-bbox-center.json",
+    "package": "comfyui-segment-anything-2-offline",
+    "target": "3",
+    "output": "5",
+    "expect": {
+      "kind": "text",
+      "contains": "\"x\": 24"
+    }
+  },
+  {
+    "file": "091-mask-invert.json",
+    "package": "comfyui-segment-anything-offline",
+    "target": "2",
+    "output": "4",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "094-paragraph-split.json",
+    "package": "comfyui-splitstring-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "willow"
+    }
+  },
+  {
+    "file": "095-ltx-resolution.json",
+    "package": "comfyui-sulphur-prompt-enhancer-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 256,
+      "height": 256
+    }
+  },
+  {
+    "file": "098-strip-comments.json",
+    "package": "comfyui-text-utility-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "riverstone"
+    }
+  },
+  {
+    "file": "099-tile-size.json",
+    "package": "comfyui-ttp-toolset-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "text",
+      "contains": "64"
+    }
+  },
+  {
+    "file": "101-opencv-inpaint.json",
+    "package": "comfyui-video-subtitle-remover",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "104-frame-count.json",
+    "package": "comfyui-videohelpersuite-offline",
+    "target": "2",
+    "output": "4",
+    "expect": {
+      "kind": "text",
+      "contains": "6"
+    }
+  },
+  {
+    "file": "107-audio-training-config.json",
+    "package": "comfyui-voxcpm2-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "\"lora_rank\": 12"
+    }
+  },
+  {
+    "file": "108-block-swap-options.json",
+    "package": "comfyui-wananimateplus-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "\"blocks_to_swap\": 3"
+    }
+  },
+  {
+    "file": "110-canny-map.json",
+    "package": "comfyui-wananimatepreprocessv2-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "111-frame-slice.json",
+    "package": "comfyui-wanstartendframesnative-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "113-float-schedule.json",
+    "package": "comfyui-wanvideowrapper-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "2.0"
+    }
+  },
+  {
+    "file": "115-video-from-images.json",
+    "package": "comfyui-woosh-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "text",
+      "contains": "rate"
+    }
+  },
+  {
+    "file": "116-sigma-refinement.json",
+    "package": "comfyui-ycnodes-minimax-h3-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "text",
+      "contains": "0.250"
+    }
+  },
+  {
+    "file": "117-extract-number.json",
+    "package": "comfyui-ycnodes-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "73"
+    }
+  },
+  {
+    "file": "119-aspect-ratio.json",
+    "package": "controlaltai-nodes-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "text",
+      "contains": "3:2"
+    }
+  },
+  {
+    "file": "120-image-overlay.json",
+    "package": "efficiency-nodes-comfyui-offline",
+    "target": "3",
+    "output": "4",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "121-audio-window.json",
+    "package": "h3-compact-loop-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "text",
+      "contains": "22"
+    }
+  },
+  {
+    "file": "122-rtx-hdr.json",
+    "package": "nvidia-rtx-nodes-comfyui-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 640,
+      "height": 360
+    }
+  },
+  {
+    "file": "124-solid-color.json",
+    "package": "rebalance-pack-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "125-inset-crop.json",
+    "package": "rgthree-comfy-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 80,
+      "height": 48
+    }
+  },
+  {
+    "file": "126-resize-longest.json",
+    "package": "sam3-mask-backfill-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 64,
+      "height": 48
+    }
+  },
+  {
+    "file": "128-sdxl-style.json",
+    "package": "sdxl-prompt-styler-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "paper lantern"
+    }
+  },
+  {
+    "file": "129-integer-math.json",
+    "package": "seargesdxl-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "47"
+    }
+  },
+  {
+    "file": "131-hsl-to-hex.json",
+    "package": "was-node-suite-comfyui-offline",
+    "target": "1",
+    "output": "2",
+    "expect": {
+      "kind": "text",
+      "contains": "#00FF00"
+    }
+  }
+]

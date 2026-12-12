@@ -1,0 +1,45 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 1,
+      "color": 2985666
+    }
+  },
+  "2": {
+    "class_type": "APersonMaskGenerator",
+    "inputs": {
+      "images": [
+        "1",
+        0
+      ],
+      "face_mask": false,
+      "background_mask": true,
+      "hair_mask": false,
+      "body_mask": false,
+      "clothes_mask": false,
+      "confidence": 0.4,
+      "refine_mask": false
+    }
+  },
+  "3": {
+    "class_type": "MaskToImage",
+    "inputs": {
+      "mask": [
+        "2",
+        0
+      ]
+    }
+  },
+  "4": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "3",
+        0
+      ]
+    }
+  }
+}

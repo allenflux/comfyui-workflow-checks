@@ -1,0 +1,21 @@
+{
+  "3": {
+    "class_type": "SCAIL2SegmentPlanner",
+    "inputs": {
+      "max_frames": 0,
+      "pose_frame_count": 0,
+      "max_chunk_frames": 81,
+      "overlap_frames": 5,
+      "segment_plan": "49 | 1 | red paper | | 5\n49 | 2 | green paper | | 5"
+    }
+  },
+  "5": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "3",
+        0
+      ]
+    }
+  }
+}

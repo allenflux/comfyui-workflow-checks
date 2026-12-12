@@ -1,0 +1,35 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 1,
+      "color": 2985666
+    }
+  },
+  "2": {
+    "class_type": "ImageCompressor",
+    "inputs": {
+      "format": "PNG",
+      "quality": 85,
+      "resize_factor": 0.5,
+      "compression_level": 6,
+      "save_image": false,
+      "output_prefix": "synthetic",
+      "images": [
+        "1",
+        0
+      ]
+    }
+  },
+  "3": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "2",
+        1
+      ]
+    }
+  }
+}

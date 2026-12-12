@@ -1,0 +1,38 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 64,
+      "height": 64,
+      "batch_size": 6,
+      "color": 4358356
+    }
+  },
+  "3": {
+    "class_type": "PySceneDetectToImages",
+    "inputs": {
+      "threshold": 27.0,
+      "min_scene_len_sec": 0.0,
+      "luma_only": true,
+      "image": [
+        "1",
+        0
+      ],
+      "video_info": {
+        "loaded_fps": 10.0
+      },
+      "method": "content",
+      "min_scene_len_frames": 2,
+      "write_thumbs": false
+    }
+  },
+  "5": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "3",
+        0
+      ]
+    }
+  }
+}

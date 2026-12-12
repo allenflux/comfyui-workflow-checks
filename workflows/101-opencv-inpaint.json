@@ -1,0 +1,36 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 1,
+      "color": 2383504
+    }
+  },
+  "2": {
+    "class_type": "VSRRemoveSubtitles",
+    "inputs": {
+      "images": [
+        "1",
+        0
+      ],
+      "method": "OpenCV",
+      "detection": "rectangle",
+      "x": 0.25,
+      "y": 0.25,
+      "width": 0.25,
+      "height": 0.25,
+      "padding": 2
+    }
+  },
+  "3": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "2",
+        0
+      ]
+    }
+  }
+}

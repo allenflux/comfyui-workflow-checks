@@ -1,0 +1,35 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 640,
+      "height": 360,
+      "batch_size": 1,
+      "color": 2383504
+    }
+  },
+  "2": {
+    "class_type": "RTXTrueHDR",
+    "inputs": {
+      "images": [
+        "1",
+        0
+      ],
+      "contrast": 100,
+      "saturation": 100,
+      "middle_gray": 50,
+      "luminance": 650,
+      "debanding": true,
+      "output_colorspace": "HDR"
+    }
+  },
+  "3": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "2",
+        0
+      ]
+    }
+  }
+}

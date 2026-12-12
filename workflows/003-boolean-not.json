@@ -1,0 +1,17 @@
+{
+  "1": {
+    "class_type": "Boolean Not (mtb)",
+    "inputs": {
+      "bool_in": false
+    }
+  },
+  "2": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "1",
+        0
+      ]
+    }
+  }
+}

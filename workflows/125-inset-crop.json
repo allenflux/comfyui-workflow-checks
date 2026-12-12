@@ -1,0 +1,34 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 1,
+      "color": 2383504
+    }
+  },
+  "2": {
+    "class_type": "Image Inset Crop (rgthree)",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ],
+      "left": 8,
+      "right": 8,
+      "bottom": 8,
+      "top": 8,
+      "measurement": "Pixels"
+    }
+  },
+  "3": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "2",
+        0
+      ]
+    }
+  }
+}

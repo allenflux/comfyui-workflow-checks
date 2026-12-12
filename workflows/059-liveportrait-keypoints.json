@@ -1,0 +1,41 @@
+{
+  "3": {
+    "class_type": "KeypointsToImage",
+    "inputs": {
+      "crop_info": {
+        "crop_info_list": [
+          {
+            "input_image_size": [
+              64,
+              64
+            ],
+            "lmk_crop": [
+              [
+                11,
+                13
+              ],
+              [
+                29,
+                27
+              ],
+              [
+                47,
+                18
+              ]
+            ]
+          }
+        ]
+      },
+      "draw_lines": false
+    }
+  },
+  "5": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "3",
+        0
+      ]
+    }
+  }
+}

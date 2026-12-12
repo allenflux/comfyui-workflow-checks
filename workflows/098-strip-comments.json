@@ -1,0 +1,22 @@
+{
+  "1": {
+    "class_type": "RemoveComments",
+    "inputs": {
+      "text": "river/*masked*/stone",
+      "remove_linefeed": "All",
+      "line_comment": "//",
+      "block_comment_start": "/*",
+      "block_comment_end": "*/",
+      "normalize_commas": false
+    }
+  },
+  "2": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "1",
+        0
+      ]
+    }
+  }
+}

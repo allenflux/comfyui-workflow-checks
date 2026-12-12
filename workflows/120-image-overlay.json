@@ -1,0 +1,51 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 1,
+      "color": 2383504
+    }
+  },
+  "2": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 32,
+      "height": 32,
+      "batch_size": 1,
+      "color": 15713346
+    }
+  },
+  "3": {
+    "class_type": "Image Overlay",
+    "inputs": {
+      "base_image": [
+        "1",
+        0
+      ],
+      "overlay_image": [
+        "2",
+        0
+      ],
+      "width": 32,
+      "height": 32,
+      "x_offset": 16,
+      "y_offset": 8,
+      "opacity": 50.0,
+      "overlay_resize": "None",
+      "resize_method": "nearest-exact",
+      "rescale_factor": 1,
+      "rotation": 0
+    }
+  },
+  "4": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "3",
+        0
+      ]
+    }
+  }
+}

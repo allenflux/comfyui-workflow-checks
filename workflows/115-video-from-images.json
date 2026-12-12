@@ -1,0 +1,29 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 8,
+      "height": 8,
+      "batch_size": 2,
+      "color": 2383504
+    }
+  },
+  "2": {
+    "class_type": "WooshLoadVideo",
+    "inputs": {
+      "image_batch": [
+        "1",
+        0
+      ]
+    }
+  },
+  "3": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "2",
+        0
+      ]
+    }
+  }
+}

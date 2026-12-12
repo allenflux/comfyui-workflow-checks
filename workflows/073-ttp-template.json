@@ -1,0 +1,20 @@
+{
+  "3": {
+    "class_type": "TTP_text_mix",
+    "inputs": {
+      "text1": "sun",
+      "text2": "sky",
+      "text3": "sea",
+      "template": "{text1}|{text2}|{text3}"
+    }
+  },
+  "5": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "3",
+        3
+      ]
+    }
+  }
+}

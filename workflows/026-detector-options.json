@@ -1,0 +1,24 @@
+{
+  "1": {
+    "class_type": "FaceFusionDetectorOptions",
+    "inputs": {
+      "angle_0": true,
+      "angle_90": false,
+      "angle_180": true,
+      "angle_270": false,
+      "face_detector_margin_top": 2,
+      "face_detector_margin_right": 4,
+      "face_detector_margin_bottom": 6,
+      "face_detector_margin_left": 8
+    }
+  },
+  "2": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "1",
+        0
+      ]
+    }
+  }
+}

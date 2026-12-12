@@ -1,0 +1,56 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 1,
+      "color": 2985666
+    }
+  },
+  "2": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 1,
+      "color": 15563842
+    }
+  },
+  "3": {
+    "class_type": "SolidMask",
+    "inputs": {
+      "value": 0.5,
+      "width": 96,
+      "height": 64
+    }
+  },
+  "4": {
+    "class_type": "BlendInpaint",
+    "inputs": {
+      "original": [
+        "1",
+        0
+      ],
+      "inpaint": [
+        "2",
+        0
+      ],
+      "mask": [
+        "3",
+        0
+      ],
+      "kernel": 3,
+      "sigma": 1.0
+    }
+  },
+  "5": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "4",
+        0
+      ]
+    }
+  }
+}

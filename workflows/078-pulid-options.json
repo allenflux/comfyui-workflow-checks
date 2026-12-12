@@ -1,0 +1,19 @@
+{
+  "3": {
+    "class_type": "PulidFluxOptions",
+    "inputs": {
+      "input_faces_index": 0,
+      "input_faces_align_mode": 1,
+      "input_faces_order": "right-left"
+    }
+  },
+  "5": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "3",
+        0
+      ]
+    }
+  }
+}

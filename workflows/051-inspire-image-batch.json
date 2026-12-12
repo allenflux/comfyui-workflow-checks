@@ -1,0 +1,31 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 64,
+      "height": 64,
+      "batch_size": 1,
+      "color": 4358356
+    }
+  },
+  "3": {
+    "class_type": "ChangeImageBatchSize //Inspire",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ],
+      "batch_size": 2,
+      "mode": "simple"
+    }
+  },
+  "5": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "3",
+        0
+      ]
+    }
+  }
+}

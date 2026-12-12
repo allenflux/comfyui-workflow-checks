@@ -1,0 +1,39 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 2,
+      "color": 2383504
+    }
+  },
+  "2": {
+    "class_type": "VHS_DuplicateImages",
+    "inputs": {
+      "images": [
+        "1",
+        0
+      ],
+      "multiply_by": 3
+    }
+  },
+  "3": {
+    "class_type": "VHS_GetImageCount",
+    "inputs": {
+      "images": [
+        "2",
+        0
+      ]
+    }
+  },
+  "4": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "3",
+        0
+      ]
+    }
+  }
+}

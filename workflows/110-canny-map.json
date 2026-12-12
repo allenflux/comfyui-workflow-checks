@@ -1,0 +1,50 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 1,
+      "color": 2383504
+    }
+  },
+  "2": {
+    "class_type": "DepthPoseCannyCombinedV2",
+    "inputs": {
+      "images": [
+        "1",
+        0
+      ],
+      "width": 96,
+      "height": 64,
+      "enable_depth": false,
+      "enable_pose": false,
+      "enable_normal": false,
+      "enable_canny": true,
+      "combined_layout": "canny_only",
+      "blend_mode": "none",
+      "depth_backend": "external",
+      "canny_threshold1": 100,
+      "canny_threshold2": 200,
+      "canny_aperture": 3,
+      "depth_colorize": false,
+      "depth_invert": false,
+      "pose_detection_threshold": 0.05,
+      "pose_draw_threshold": 0.3,
+      "normal_strength": 1.0,
+      "depth_weight": 1.0,
+      "pose_weight": 1.0,
+      "canny_weight": 1.0,
+      "normal_weight": 0.5
+    }
+  },
+  "3": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "2",
+        2
+      ]
+    }
+  }
+}

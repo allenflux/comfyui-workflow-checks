@@ -1,0 +1,20 @@
+{
+  "1": {
+    "class_type": "FluxTrainerLossConfig",
+    "inputs": {
+      "loss_type": "huber",
+      "huber_schedule": "constant",
+      "huber_c": 0.25,
+      "huber_scale": 1.75
+    }
+  },
+  "2": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "1",
+        0
+      ]
+    }
+  }
+}

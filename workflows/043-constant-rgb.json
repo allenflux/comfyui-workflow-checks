@@ -1,0 +1,22 @@
+{
+  "1": {
+    "class_type": "ImageConstant",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 1,
+      "red": 0.1,
+      "green": 0.3,
+      "blue": 0.7
+    }
+  },
+  "2": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "1",
+        0
+      ]
+    }
+  }
+}

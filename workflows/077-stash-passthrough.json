@@ -1,0 +1,19 @@
+{
+  "3": {
+    "class_type": "PromptStashPassthrough",
+    "inputs": {
+      "use_input_text": false,
+      "prompt_text": "rosebud",
+      "pause_to_edit": false
+    }
+  },
+  "5": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "3",
+        0
+      ]
+    }
+  }
+}

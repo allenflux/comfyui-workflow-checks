@@ -1,0 +1,41 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 64,
+      "height": 64,
+      "batch_size": 1,
+      "color": 4358356
+    }
+  },
+  "3": {
+    "class_type": "AILab_ColorToMask",
+    "inputs": {
+      "images": [
+        "1",
+        0
+      ],
+      "invert": false,
+      "threshold": 4,
+      "mask_color": "#4280D4"
+    }
+  },
+  "4": {
+    "class_type": "MaskToImage",
+    "inputs": {
+      "mask": [
+        "3",
+        0
+      ]
+    }
+  },
+  "5": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "4",
+        0
+      ]
+    }
+  }
+}

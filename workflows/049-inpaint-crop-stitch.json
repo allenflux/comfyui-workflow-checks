@@ -1,0 +1,78 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 64,
+      "height": 64,
+      "batch_size": 1,
+      "color": 4358356
+    }
+  },
+  "2": {
+    "class_type": "SolidMask",
+    "inputs": {
+      "value": 1.0,
+      "width": 64,
+      "height": 64
+    }
+  },
+  "3": {
+    "class_type": "InpaintCropImproved",
+    "inputs": {
+      "downscale_algorithm": "bilinear",
+      "upscale_algorithm": "bicubic",
+      "preresize": false,
+      "preresize_mode": "ensure minimum resolution",
+      "preresize_min_width": 1024,
+      "preresize_min_height": 1024,
+      "preresize_max_width": 16384,
+      "preresize_max_height": 16384,
+      "mask_fill_holes": true,
+      "mask_expand_pixels": 0,
+      "mask_invert": false,
+      "mask_hipass_filter": 0.1,
+      "extend_for_outpainting": false,
+      "extend_up_factor": 1.0,
+      "extend_down_factor": 1.0,
+      "extend_left_factor": 1.0,
+      "extend_right_factor": 1.0,
+      "output_resize_to_target_size": true,
+      "output_padding": "32",
+      "device_mode": "cpu (compatible)",
+      "image": [
+        "1",
+        0
+      ],
+      "mask": [
+        "2",
+        0
+      ],
+      "output_target_width": 64,
+      "output_target_height": 64,
+      "mask_blend_pixels": 4,
+      "context_from_mask_extend_factor": 1.0
+    }
+  },
+  "4": {
+    "class_type": "InpaintStitchImproved",
+    "inputs": {
+      "stitcher": [
+        "3",
+        0
+      ],
+      "inpainted_image": [
+        "3",
+        1
+      ]
+    }
+  },
+  "5": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "4",
+        0
+      ]
+    }
+  }
+}

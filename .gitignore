@@ -1,0 +1,14 @@
+# Reports may contain deployment-specific package names and module names.
+/reports/
+*.log
+/.env
+/.env.*
+*.pem
+*.key
+*.p12
+*.pyz
+*.zip
+*.py[cod]
+__pycache__/
+.venv/
+.DS_Store

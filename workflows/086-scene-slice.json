@@ -1,0 +1,32 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 64,
+      "height": 64,
+      "batch_size": 5,
+      "color": 4358356
+    }
+  },
+  "3": {
+    "class_type": "SceneH3Slice",
+    "inputs": {
+      "images": [
+        "1",
+        0
+      ],
+      "scenes_json": "{\"fps\": 24, \"scenes\": [{\"start_frame\": 0, \"end_frame\": 2}, {\"start_frame\": 2, \"end_frame\": 5}]}",
+      "scene_index": 2,
+      "fps": 24.0
+    }
+  },
+  "5": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "3",
+        2
+      ]
+    }
+  }
+}

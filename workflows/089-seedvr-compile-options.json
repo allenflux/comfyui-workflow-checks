@@ -1,0 +1,22 @@
+{
+  "3": {
+    "class_type": "SeedVR2TorchCompileSettings",
+    "inputs": {
+      "mode": "default",
+      "fullgraph": false,
+      "dynamic": false,
+      "dynamo_cache_size_limit": 64,
+      "dynamo_recompile_limit": 128,
+      "backend": "inductor"
+    }
+  },
+  "5": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "3",
+        0
+      ]
+    }
+  }
+}

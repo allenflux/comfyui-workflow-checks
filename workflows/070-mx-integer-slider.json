@@ -1,0 +1,19 @@
+{
+  "3": {
+    "class_type": "mxSlider",
+    "inputs": {
+      "Xi": 37,
+      "Xf": 18.0,
+      "isfloatX": 0
+    }
+  },
+  "5": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "3",
+        0
+      ]
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 2,
+      "color": 2985666
+    }
+  },
+  "2": {
+    "class_type": "HAIGC_ImageBatchDuplicate",
+    "inputs": {
+      "images": [
+        "1",
+        0
+      ],
+      "复制次数": 3,
+      "复制模式": "按顺序复制"
+    }
+  },
+  "3": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "2",
+        3
+      ]
+    }
+  }
+}

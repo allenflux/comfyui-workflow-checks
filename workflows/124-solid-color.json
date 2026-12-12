@@ -1,0 +1,19 @@
+{
+  "1": {
+    "class_type": "SolidColorImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "color": "#7251d0"
+    }
+  },
+  "2": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "1",
+        0
+      ]
+    }
+  }
+}

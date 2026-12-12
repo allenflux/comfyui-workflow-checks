@@ -1,0 +1,32 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 4,
+      "color": 2985666
+    }
+  },
+  "2": {
+    "class_type": "FrameSelector",
+    "inputs": {
+      "start_frame": 1,
+      "end_frame": 3,
+      "images": [
+        "1",
+        0
+      ],
+      "addition_value": 0
+    }
+  },
+  "3": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "2",
+        1
+      ]
+    }
+  }
+}

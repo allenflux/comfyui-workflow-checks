@@ -1,0 +1,31 @@
+{
+  "1": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 64,
+      "height": 64,
+      "batch_size": 1,
+      "color": 4358356
+    }
+  },
+  "3": {
+    "class_type": "AutoPoseCanvasSize",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ],
+      "target_area": 262144,
+      "multiple": 32
+    }
+  },
+  "5": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "3",
+        0
+      ]
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "1": {
+    "class_type": "HSL to Hex",
+    "inputs": {
+      "hsl_color": "hsl(120, 100%, 50%)"
+    }
+  },
+  "2": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "1",
+        0
+      ]
+    }
+  }
+}

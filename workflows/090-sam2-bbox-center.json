@@ -1,0 +1,32 @@
+{
+  "3": {
+    "class_type": "Florence2toCoordinates",
+    "inputs": {
+      "data": {
+        "__value__": [
+          {
+            "bboxes": [
+              [
+                8,
+                12,
+                40,
+                44
+              ]
+            ]
+          }
+        ]
+      },
+      "index": "0",
+      "batch": false
+    }
+  },
+  "5": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "3",
+        0
+      ]
+    }
+  }
+}

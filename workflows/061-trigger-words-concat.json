@@ -1,0 +1,18 @@
+{
+  "3": {
+    "class_type": "FusionText",
+    "inputs": {
+      "text_1": "lunar",
+      "text_2": " rover"
+    }
+  },
+  "5": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "3",
+        0
+      ]
+    }
+  }
+}
