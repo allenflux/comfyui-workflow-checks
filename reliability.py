@@ -195,21 +195,21 @@ def config_contract_scenarios(info):
                         target="2", output="3", expect=dict(kind="text", contains="DREAMINA"))
             yield "dreamina_missing_base_url", case, graph, ("config_contract", "2", r"DREAMINA_BASE_URL|base_url")
 
-    if "FacefusionAPINode" in info and "PreviewAny" in info:
+    if "FacefusionAPINode" in info:
         req = info["FacefusionAPINode"].get("input", {}).get("required", {})
         default_ep = ""
         if isinstance(req.get("server_endpoint"), list) and len(req["server_endpoint"]) > 1 and isinstance(req["server_endpoint"][1], dict):
             default_ep = str(req["server_endpoint"][1].get("default", "")).strip()
         if not default_ep:
+            # FacefusionAPINode is an OUTPUT_NODE with empty RETURN_TYPES; submit directly.
             graph = {
                 "1": {"class_type": "FacefusionAPINode", "inputs": {
                     "image_url": "", "video_url": "", "bid": "1", "fee": "1",
                     "server_endpoint": "", "api_path": "/ai/face", "title": "contract", "timeout": 30,
                 }},
-                "2": {"class_type": "PreviewAny", "inputs": {"source": ["1", 0]}},
             }
             case = dict(file="902-facefusionapi-missing-config.json", package="comfyui-facefusionapi-node-offline",
-                        target="1", output="2", expect=dict(kind="text", contains="FACEFUSION"))
+                        target="1", output="1", expect=dict(kind="text", contains="FACEFUSION"))
             yield "facefusionapi_missing_endpoint", case, graph, ("config_contract", "1", r"FACEFUSION_API_ENDPOINT|server_endpoint")
 
     if "AutomaticSpeakerSeparation" in info and "PreviewAny" in info:
@@ -300,8 +300,9 @@ def heavy_video_cases(info, seed, frame_ladder=(17, 33), flux_steps=4, wan_steps
                             "FluxGuidance", "EmptySD3LatentImage", "KSampler", "VAEDecode", "PreviewImage")
     )
 
-    def make_flux(name, run_seed, w=512, h=512):
+    def make_flux(name, run_seed, w=512, h=512, use_teacache=False):
         wdtype = "fp8_e4m3fn" if "fp8" in flux_unet.lower() else "default"
+        model_ref = ["1", 0]
         graph = {
             "1": {"class_type": "UNETLoader", "inputs": {"unet_name": flux_unet, "weight_dtype": wdtype}},
             "2": {"class_type": "DualCLIPLoader", "inputs": {"clip_name1": flux_t5, "clip_name2": flux_clip_l, "type": "flux"}},
@@ -310,14 +311,20 @@ def heavy_video_cases(info, seed, frame_ladder=(17, 33), flux_steps=4, wan_steps
             "5": {"class_type": "FluxGuidance", "inputs": {"conditioning": ["4", 0], "guidance": 3.5}},
             "6": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": ""}},
             "7": {"class_type": "EmptySD3LatentImage", "inputs": {"width": w, "height": h, "batch_size": 1}},
-            "8": {"class_type": "KSampler", "inputs": {
-                "model": ["1", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["7", 0],
-                "seed": run_seed, "steps": flux_steps, "cfg": 1.0,
-                "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0,
-            }},
-            "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["3", 0]}},
-            "10": {"class_type": "PreviewImage", "inputs": {"images": ["9", 0]}},
         }
+        if use_teacache and "TeaCache" in info:
+            graph["11"] = {"class_type": "TeaCache", "inputs": {
+                "model": ["1", 0], "model_type": "flux", "rel_l1_thresh": 0.4,
+                "start_percent": 0.0, "end_percent": 1.0, "cache_device": "cuda",
+            }}
+            model_ref = ["11", 0]
+        graph["8"] = {"class_type": "KSampler", "inputs": {
+            "model": model_ref, "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["7", 0],
+            "seed": run_seed, "steps": flux_steps, "cfg": 1.0,
+            "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0,
+        }}
+        graph["9"] = {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["3", 0]}}
+        graph["10"] = {"class_type": "PreviewImage", "inputs": {"images": ["9", 0]}}
         case = dict(file=f"heavy-{name}.json", package="core", target="8", output="10",
                     expect=dict(kind="image", width=w, height=h, count=1))
         return name, case, graph
@@ -333,9 +340,10 @@ def heavy_video_cases(info, seed, frame_ladder=(17, 33), flux_steps=4, wan_steps
                             "CLIPTextEncode", "EmptyHunyuanLatentVideo", "KSampler", "VAEDecode", "VHS_VideoCombine")
     )
 
-    def make_wan(name, run_seed, w, h, frames):
+    def make_wan(name, run_seed, w, h, frames, use_blockswap=False):
         gguf_mod = info.get("UnetLoaderGGUF", {}).get("python_module", "")
         pkg = gguf_mod.split("custom_nodes.", 1)[1] if gguf_mod.startswith("custom_nodes.") else "core"
+        model_ref = ["2", 0]
         graph = {
             "1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": wan_gguf}},
             "2": {"class_type": "ModelSamplingSD3", "inputs": {"model": ["1", 0], "shift": 8.0}},
@@ -344,31 +352,38 @@ def heavy_video_cases(info, seed, frame_ladder=(17, 33), flux_steps=4, wan_steps
             "5": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": f"ocean waves moving gently under sunset light, smooth motion, seed {run_seed}"}},
             "6": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["3", 0], "text": "blurry, static, distorted"}},
             "7": {"class_type": "EmptyHunyuanLatentVideo", "inputs": {"width": w, "height": h, "length": frames, "batch_size": 1}},
-            "8": {"class_type": "KSampler", "inputs": {
-                "model": ["2", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["7", 0],
-                "seed": run_seed, "steps": wan_steps, "cfg": 5.0,
-                "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0,
-            }},
-            "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["4", 0]}},
-            "10": {"class_type": "VHS_VideoCombine", "inputs": {
-                "images": ["9", 0], "frame_rate": 16.0, "loop_count": 0,
-                "filename_prefix": f"wf_check_{name}", "format": "video/h264-mp4",
-                "pingpong": False, "save_output": False,
-            }},
         }
+        if use_blockswap and "WanBlockSwapLocal" in info:
+            graph["11"] = {"class_type": "WanBlockSwapLocal", "inputs": {
+                "model": ["2", 0], "blocks_to_swap": 10,
+                "offload_img_emb": False, "offload_txt_emb": False, "use_non_blocking": False,
+            }}
+            model_ref = ["11", 0]
+        graph["8"] = {"class_type": "KSampler", "inputs": {
+            "model": model_ref, "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["7", 0],
+            "seed": run_seed, "steps": wan_steps, "cfg": 5.0,
+            "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0,
+        }}
+        graph["9"] = {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["4", 0]}}
+        graph["10"] = {"class_type": "VHS_VideoCombine", "inputs": {
+            "images": ["9", 0], "frame_rate": 16.0, "loop_count": 0,
+            "filename_prefix": f"wf_check_{name}", "format": "video/h264-mp4",
+            "pingpong": False, "save_output": False,
+        }}
         case = dict(file=f"heavy-{name}.json", package=pkg, target="1", output="10",
                     expect=dict(kind="video", format="mp4", min_bytes=1024))
         return name, case, graph
 
     if has_flux:
-        cases_out.append(make_flux("flux_t2i_initial", seed + 11, 512, 512))
+        cases_out.append(make_flux("flux_t2i_initial", seed + 11, 512, 512, use_teacache=False))
     if has_wan:
         for idx_f, frames in enumerate(frame_ladder):
             w, h = (480, 320) if frames <= 17 else (512, 320)
-            cases_out.append(make_wan(f"wan21_t2v_{frames}f", seed + 101 + idx_f, w, h, frames))
+            cases_out.append(make_wan(f"wan21_t2v_{frames}f", seed + 101 + idx_f, w, h, frames,
+                                      use_blockswap=(idx_f > 0)))
     if has_flux and has_wan:
-        # Bidirectional heavy swap back from Wan2.1 14B -> FLUX.1 12B
-        cases_out.append(make_flux("flux_t2i_return_swap", seed + 211, 512, 512))
+        # Bidirectional heavy swap back from Wan2.1 14B -> FLUX.1 12B (with TeaCache acceleration if installed)
+        cases_out.append(make_flux("flux_t2i_return_swap", seed + 211, 512, 512, use_teacache=True))
     if not cases_out:
         raise RuntimeError("missing_heavy_models")
     return cases_out

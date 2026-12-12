@@ -1,0 +1,26 @@
+{
+  "1": {
+    "class_type": "Simple String",
+    "inputs": {
+      "string": "unload-ok"
+    }
+  },
+  "2": {
+    "class_type": "UnloadAllModels",
+    "inputs": {
+      "value": [
+        "1",
+        0
+      ]
+    }
+  },
+  "3": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "2",
+        0
+      ]
+    }
+  }
+}

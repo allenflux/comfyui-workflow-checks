@@ -306,13 +306,16 @@ def randomize_image_graph(api, info, graph, seed, uploaded_cache=None, image_url
 
 
 def check_extensions_offline(api, max_files=200):
-    """Audit /extensions JS/CSS assets for HTTP 200 availability and absence of external CDN URLs."""
+    """Audit /extensions JS/CSS assets for HTTP 200 availability and absence of external CDN URLs.
+
+    Pass max_files=0 to audit every single non-core extension file without truncation.
+    """
     exts = api.call("/extensions")
     if not isinstance(exts, list):
         raise ValueError("invalid_extensions_response")
     # Prioritize custom node extensions over built-in /extensions/core/*
     custom = [p for p in exts if isinstance(p, str) and not p.startswith("/extensions/core/")]
-    selected = custom[:max_files]
+    selected = custom if max_files <= 0 else custom[:max_files]
     rows = []
     for path in selected:
         start = time.monotonic()
@@ -514,6 +517,37 @@ def check_catalog(info, packages):
     return rows
 
 
+def audit_all_nodes_schema(info):
+    """Audit structural schema integrity across ALL registered nodes in /object_info."""
+    defects = []
+    custom_nodes = 0
+    for cls, meta in sorted(info.items()):
+        if not isinstance(meta, dict):
+            defects.append(f"{cls}:not_dict")
+            continue
+        mod = meta.get("python_module")
+        if not isinstance(mod, str) or not mod.strip():
+            defects.append(f"{cls}:missing_python_module")
+        elif mod.startswith("custom_nodes."):
+            custom_nodes += 1
+        inp = meta.get("input")
+        if not isinstance(inp, dict):
+            defects.append(f"{cls}:invalid_input_schema")
+        out = meta.get("output")
+        if not isinstance(out, list):
+            defects.append(f"{cls}:invalid_output_schema")
+    return dict(
+        group="schema_audit",
+        name=f"all_nodes_schema_audit_{len(info)}",
+        result="pass" if not defects else "schema_defect",
+        total_nodes=len(info),
+        custom_nodes=custom_nodes,
+        defect_count=len(defects),
+        defects=defects[:20],
+        seconds=0.0,
+    )
+
+
 def load_inventory_file(path):
     """Load an inventory JSON in either {'packages': [{'name', 'class_types'}]} or {pkg: [...]} form."""
     raw = json_file(path)
@@ -543,6 +577,10 @@ def main():
                         help="Optional HTTP(S) image URL (e.g. storage relay) to feed --random-images instead of procedural PNGs")
     parser.add_argument("--check-extensions", action="store_true",
                         help="Verify frontend /extensions JS/CSS assets load with HTTP 200 and contain no external CDN links")
+    parser.add_argument("--max-extensions", type=int, default=200,
+                        help="Maximum custom /extensions files to scan (0 = scan all files)")
+    parser.add_argument("--audit-all-nodes", action="store_true",
+                        help="Audit schema integrity across all registered nodes in /object_info")
     args = parser.parse_args()
     root = files()
     cases = json_file(root / "cases.json")
@@ -573,9 +611,14 @@ def main():
                 inventory.setdefault(c["package"], []).append(validate_graph(c, graph))
         catalog = check_catalog(info, inventory)
         print("CHECK", collections.Counter(x["result"] for x in catalog), flush=True)
+        if args.audit_all_nodes:
+            schema_row = audit_all_nodes_schema(info)
+            print("SCHEMA_AUDIT", schema_row["result"], "total=", schema_row["total_nodes"],
+                  "custom=", schema_row["custom_nodes"], "defects=", schema_row["defect_count"], flush=True)
+            rows.append(schema_row)
         if args.check_extensions:
-            ext_rows = check_extensions_offline(api)
-            print("EXTENSIONS", collections.Counter(x["result"] for x in ext_rows), flush=True)
+            ext_rows = check_extensions_offline(api, max_files=args.max_extensions)
+            print("EXTENSIONS", len(ext_rows), collections.Counter(x["result"] for x in ext_rows), flush=True)
             rows.extend(ext_rows)
         if args.bust_cache and not args.registration_only:
             if api.pending():

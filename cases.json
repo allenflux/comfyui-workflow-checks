@@ -1106,5 +1106,36 @@
       "width": 24,
       "height": 32
     }
+  },
+  {
+    "file": "178-freememory-image.json",
+    "package": "comfyui-freememory-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "image",
+      "width": 96,
+      "height": 64
+    }
+  },
+  {
+    "file": "179-unload-all-models.json",
+    "package": "comfyui-unload-model-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "text",
+      "contains": "unload-ok"
+    }
+  },
+  {
+    "file": "180-reserved-vram-setter.json",
+    "package": "comfyui-reservedvram-offline",
+    "target": "2",
+    "output": "3",
+    "expect": {
+      "kind": "text",
+      "contains": "vram-ok"
+    }
   }
 ]

@@ -168,12 +168,15 @@ class ReliabilityTests(unittest.TestCase):
             "CLIPTextEncode": {}, "FluxGuidance": {}, "EmptySD3LatentImage": {},
             "KSampler": {}, "VAEDecode": {}, "PreviewImage": {},
             "ModelSamplingSD3": {}, "EmptyHunyuanLatentVideo": {},
+            "TeaCache": {}, "WanBlockSwapLocal": {},
             "VHS_VideoCombine": {"python_module": "custom_nodes.comfyui-videohelpersuite-offline"},
         }
         items = suite.heavy_video_cases(info, 123, frame_ladder=(17, 33))
         self.assertEqual([x[0] for x in items], [
             "flux_t2i_initial", "wan21_t2v_17f", "wan21_t2v_33f", "flux_t2i_return_swap"
         ])
+        self.assertIn("11", items[2][2])  # WanBlockSwapLocal chained on 33f
+        self.assertIn("11", items[3][2])  # TeaCache chained on return swap
         for name, case, graph in items:
             with self.subTest(name=name):
                 check.validate_graph(case, graph)
