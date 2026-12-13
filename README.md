@@ -22,6 +22,10 @@
 
 上表列出安装版本和执行前提。CPU 环境下 `122` 无法通过，需在部署后的 GPU 实例上单独验收。
 
+## 本地 Wan 文生视频
+
+Dreamina 1.0.6 进入迁移期，旧版及其缺配置测试保留。已有 R3 节点包可直接导入 [Wan 界面工作流](examples/Wan-2.1-T2V.workflow.json)。[迁移说明](examples/Wan-2.1-T2V.md) 列出了模型文件、API 模板和无声 MP4 的输出方式。本次仅覆盖文生视频。
+
 ## 本地 FaceFusion 验证
 
 `comfyui-facefusion-node-offline@1.1.0` 内置引擎。模型和同名校验文件放在 `ComfyUI/models/facefusion`。常规用例 026 仅检查检测参数。可靠性模式 `config_contract` 以小尺寸纯色图检查缺少目标时的错误提示，随后运行恢复用例。
