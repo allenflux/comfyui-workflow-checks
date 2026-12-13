@@ -34,6 +34,18 @@ Dreamina 1.0.6 保留三个在线节点。文生视频可选节点参数或环�
 
 使用 [图片模板](examples/FaceFusion-image.api.json) 或 [视频模板](examples/FaceFusion-video.api.json) 单独测试真实推理。将获授权的 `source.png` 和 `target.png` 或 `target.mp4` 放在实例输入目录。将模板作为 `POST /prompt` 的 `prompt` 字段提交，并检查执行历史中的节点 3 和输出文件。模板需要 CUDA 和真实模型，会写入输出目录，未加入默认批量任务。请勿将个人素材或密钥提交到本仓库。
 
+### 5090 上的三项可选回归
+
+三张图均使用 CUDA。将 JSON 作为 `POST /prompt` 的 `prompt` 字段，串行提交。按返回的 `prompt_id` 查询执行历史，确认 3 号节点没有命中执行缓存，并解码校验 `output/FaceFusionChecks` 中的文件。测试会保留输出，请为定时任务设置保留期限。
+
+| 工作流 | 输入与处理器 | 输出检查 |
+| --- | --- | --- |
+| [合成图片](examples/FaceFusion-smoke-image.api.json) | 纯色输入，启用人脸增强 | PNG，192 × 160 |
+| [合成视频](examples/FaceFusion-smoke-video.api.json) | 纯色帧批次，启用人脸增强 | H.264 MP4，192 × 160，7 帧，24 fps |
+| [同图换脸](examples/FaceFusion-same-image.api.json) | 同一张公开样图，默认 `hyperswap_1a_256` | PNG，512 × 512，输出与输入存在像素差异 |
+
+前两项无需预置图片，验证执行与编码。第三项使用 [scikit-image 0.25.2 的 astronaut.png](https://raw.githubusercontent.com/scikit-image/scikit-image/v0.25.2/skimage/data/astronaut.png)。在输入目录预置为 `ff110-fixture-88431cd9-f1939afb.png`，SHA-256 为 `88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5`。这三项均不评价跨人物换脸效果或长视频稳定性。
+
 ## 先运行一条
 
 在装有 Python 3.10 或更高版本的执行机上进入仓库根目录。先运行离线自检，确认工作流与断言一致。这一步不会连接 ComfyUI。
