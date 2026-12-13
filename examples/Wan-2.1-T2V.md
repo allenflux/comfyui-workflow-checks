@@ -27,7 +27,16 @@ Dreamina 1.0.6 继续提供一个文生视频和两个图生视频节点，需�
 
 1. 在模板中修改 5 号正向提示词和 6 号负向提示词。7 号控制宽、高、帧数，8 号控制种子和步数。视频帧数使用 4 的倍数加 1。以 16 fps 计，33 帧约 2.06 秒，81 帧约 5.06 秒。扩大尺寸或增加帧数前先用小样本验证显存。
 2. 若后续节点接收 IMAGE，将原文生视频输出改接 9 号 VAEDecode 的图像批次。10 号负责保存视频。原服务的任务状态、帧率、帧数和音频端口需分别处理。需要声音时给 10 号的 audio 接口连接本地音频。
-3. 使用 Dreamina 时，`use_env_url=true` 读取 `DREAMINA_BASE_URL`，关闭时读取节点的 `base_url`。Jenkins 的 `dreamina_missing_base_url` 故意关闭环境变量并传入空值，判断时应同时查看预期拒绝和后续恢复结果。该测试不验证远程服务是否可用。
+
+## Dreamina 服务配置
+
+| 1.0.6 节点 | 运行时配置 |
+| --- | --- |
+| 文生视频 `DreaminaSeedanceTextToVideo` | `use_env_url=true` 时读取 `DREAMINA_BASE_URL`。若在节点中填写 `base_url`，请关闭 `use_env_url`。 |
+| 图生视频 `DreaminaSeedanceImageToVideo` | 读取 `DREAMINA_BASE_URL`。这个版本始终使用环境配置。 |
+| 2.0 图生视频 `DreaminaSeedance20ImageToVideo` | 提交及轮询使用 `DREAMINA_TASK_BASE_URL` 和 `FRW_API_KEY`。上传本地图片还需 `DREAMINA_UPLOAD_BASE_URL`。提供现成的 `image_url` 可跳过上传。 |
+
+服务地址应填写带协议的完整地址。认证信息由部署环境提供，避免写入工作流。Jenkins 的 `dreamina_missing_base_url` 故意关闭环境变量并传入空值，判断时应同时查看预期拒绝和后续恢复结果。该测试不验证远程服务是否可用。
 
 ## 验证范围
 
