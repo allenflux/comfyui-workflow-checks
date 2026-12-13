@@ -222,6 +222,21 @@ class Runner(unittest.TestCase):
         self.assertEqual(by_name["/extensions/custom_ok/ok.js"]["result"], "pass")
         self.assertEqual(by_name["/extensions/custom_cdn/bad.js"]["result"], "external_cdn_reference")
 
+    def test_local_facefusion_inventory_and_templates(self):
+        inv = check.load_inventory_file(ROOT / "inventories" / "deployment-r3.json")
+        ids = [node for nodes in inv.values() for node in nodes]
+        self.assertEqual((len(inv), len(ids), len(set(ids))), (169, 4700, 4700))
+        self.assertNotIn("FacefusionAPINode", ids)
+        self.assertIn("FaceFusionNode", inv["comfyui-facefusion-node-offline"])
+        for kind, target in (("image", "target_image"), ("video", "target_video_path")):
+            graph = check.json_file(ROOT / "examples" / f"FaceFusion-{kind}.api.json")
+            self.assertEqual(graph["3"]["class_type"], "FaceFusionNode")
+            inputs = graph["3"]["inputs"]
+            self.assertEqual(inputs["source_image"], ["1", 0])
+            self.assertIn(target, inputs)
+            self.assertNotIn("server_endpoint", inputs)
+            self.assertEqual(inputs["encryption_key"], "")
+
     def test_offline_172_inventory(self):
         inv_path = ROOT / "inventories" / "offline-172.json"
         self.assertTrue(inv_path.is_file())

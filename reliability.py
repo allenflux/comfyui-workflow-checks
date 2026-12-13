@@ -195,24 +195,17 @@ def config_contract_scenarios(info):
                         target="2", output="3", expect=dict(kind="text", contains="DREAMINA"))
             yield "dreamina_missing_base_url", case, graph, ("config_contract", "2", r"DREAMINA_BASE_URL|base_url")
 
-    if "FacefusionAPINode" in info:
-        req = info["FacefusionAPINode"].get("input", {}).get("required", {})
-        default_ep = ""
-        if isinstance(req.get("server_endpoint"), list) and len(req["server_endpoint"]) > 1 and isinstance(req["server_endpoint"][1], dict):
-            default_ep = str(req["server_endpoint"][1].get("default", "")).strip()
-        if not default_ep:
-            # FacefusionAPINode is an OUTPUT_NODE with empty RETURN_TYPES; submit directly.
-            graph = {
-                "1": {"class_type": "FacefusionAPINode", "inputs": {
-                    "image_url": "https://example.invalid/test.png",
-                    "video_url": "https://example.invalid/test.mp4",
-                    "bid": "1", "fee": "1",
-                    "server_endpoint": "", "api_path": "/ai/face", "title": "contract", "timeout": 30,
-                }},
-            }
-            case = dict(file="902-facefusionapi-missing-config.json", package="comfyui-facefusionapi-node-offline",
-                        target="1", output="1", expect=dict(kind="text", contains="FACEFUSION"))
-            yield "facefusionapi_missing_endpoint", case, graph, ("config_contract", "1", r"FACEFUSION_API_ENDPOINT|server_endpoint|endpoint|url|配置|地址")
+    if "FaceFusionNode" in info and "EmptyImage" in info:
+        # Validate locally before the native worker starts. No media files or inference.
+        graph = check.json_file(Path(__file__).resolve().parent / "examples" / "FaceFusion-image.api.json")
+        graph["1"] = {"class_type": "EmptyImage",
+                      "inputs": {"width": 64, "height": 64, "batch_size": 1, "color": 0}}
+        del graph["2"]
+        del graph["3"]["inputs"]["target_image"]
+        case = dict(file="902-facefusion-missing-target.json", package="comfyui-facefusion-node-offline",
+                    target="3", output="3", expect=dict(kind="text", contains="target_image"))
+        yield "facefusion_missing_target", case, graph, (
+            "config_contract", "3", r"target_image.*target_video_path|requires a target image or a target video")
 
     if "AutomaticSpeakerSeparation" in info and "PreviewAny" in info:
         graph = {

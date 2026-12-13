@@ -7,20 +7,26 @@
 | 检查 | 当前覆盖 | 通过条件 |
 | --- | ---: | --- |
 | 节点注册 | 默认检查所选工作流的目标节点 | 节点 ID 存在，且注册模块与清单中的包名一致 |
-| 文本预览 | 58 例 | `PreviewAny` 的文本包含预期片段 |
-| 图像预览 | 48 例 | `PreviewImage` 返回临时 PNG，文件结构、块校验和与图像尺寸通过检查 |
+| 文本预览 | 60 例 | `PreviewAny` 的文本包含预期片段 |
+| 图像预览 | 49 例 | `PreviewImage` 返回临时 PNG，文件结构、块校验和与图像尺寸通过检查 |
 
-[用例清单](cases.json) 目前包含 **106 个包的 106 条工作流**，每包取一个目标节点。172 个工作流包中还有 66 个未纳入自动执行，部分需要特定模型、受控文件、外部服务、专用硬件或独占环境。编号有空缺，按文件名前三位选择。注册检查和执行检查分别计数。
+[用例清单](cases.json) 目前包含 **109 个包的 109 条工作流**，每包取一个目标节点。171 个工作流包中还有 62 个未纳入自动执行，部分需要特定模型、受控文件、外部服务、专用硬件或独占环境。编号有空缺，按文件名前三位选择。注册检查和执行检查分别计数。
 
 这些用例可发现启动漏装、同名节点被覆盖、执行异常、预览尺寸错误等问题。图像检查不比较像素，文本检查不要求全文相等。参数配置节点通过也不能证明其下游模型能完成推理。服务端采用新版节点包时，保留 `--no-deps` 安装方式。用例的资源要求如下。
 
 | 用例 | 节点包版本 | 运行条件 |
 | --- | --- | --- |
 | `001` 人像遮罩 | `a-person-mask-generator-offline@1.1.0` | Linux x86_64、CPython 3.12、glibc 2.28+。包内已含 MediaPipe 和模型，默认无需另配虚拟环境。 |
-| `012` 人脸裁剪 | `comfyui-autocropfaces-offline@1.0.7` | 包内带两份 RetinaFace 权重。无脸用例检查原图输出，实际检脸另测。 |
-| `122` RTX HDR | `nvidia-rtx-nodes-comfyui-offline@0.2.6` | 需要 CUDA 设备、驱动与 NVIDIA VFX 0.2.0.0。用运行环境已有的 `nvvfx`，或在启动前把完整 SDK 目录只读挂载到节点内的 `_vendor/vfx/`。 |
+| `012` 人脸裁剪 | `comfyui-autocropfaces-offline@1.0.8` | 包内带两份 RetinaFace 权重。无脸用例检查原图输出，实际检脸另测。 |
+| `122` RTX HDR | `nvidia-rtx-nodes-comfyui-offline@0.2.7` | 需要 CUDA 设备、驱动与 NVIDIA VFX 0.2.0.0。该版本已随包附带 SDK。 |
 
 上表列出安装版本和执行前提。CPU 环境下 `122` 无法通过，需在部署后的 GPU 实例上单独验收。
+
+## 本地 FaceFusion 验证
+
+`comfyui-facefusion-node-offline@1.1.0` 内置引擎。模型和同名校验文件放在 `ComfyUI/models/facefusion`。常规用例 026 仅检查检测参数。可靠性模式 `config_contract` 以小尺寸纯色图检查缺少目标时的错误提示，随后运行恢复用例。
+
+使用 [图片模板](examples/FaceFusion-image.api.json) 或 [视频模板](examples/FaceFusion-video.api.json) 单独测试真实推理。将获授权的 `source.png` 和 `target.png` 或 `target.mp4` 放在实例输入目录。将模板作为 `POST /prompt` 的 `prompt` 字段提交，并检查执行历史中的节点 3 和输出文件。模板需要 CUDA 和真实模型，会写入输出目录，未加入默认批量任务。请勿将个人素材或密钥提交到本仓库。
 
 ## 先运行一条
 
@@ -96,7 +102,7 @@ python3 -B reliability.py --mode vae --url "$COMFY_URL" --rounds 1 --reports rep
 
 [workflows](workflows/) 中的文件是 API 格式的节点图。新增用例时，请选用可重复生成的合成数据，让目标节点的输出实际连接到 `PreviewImage` 或 `PreviewAny`，并在 [cases.json](cases.json) 声明文件名、包名、目标和预览节点编号，以及尺寸或文本断言。提交前运行本地自检。
 
-若要覆盖没有安全执行用例的包，可在私有环境中用 `--inventory` 指定部署清单。该文件的 `packages` 数组中每项包含 `name` 和 `class_types`，后者为节点 ID 列表。仓库根目录若存在 `inventory.json`，其格式应为包名到节点 ID 列表的映射。显式清单优先，空列表会被跳过。提供清单后，`--only` 只筛选执行用例，注册检查仍覆盖清单中的全部非空项。仓库已内置 `inventories/offline-172.json`（覆盖全部 172 个离线节点包），可按需通过 `--inventory inventories/offline-172.json` 启用。
+若要覆盖没有安全执行用例的包，可在私有环境中用 `--inventory` 指定部署清单。该文件的 `packages` 数组中每项包含 `name` 和 `class_types`，后者为节点 ID 列表。仓库根目录若存在 `inventory.json`，其格式应为包名到节点 ID 列表的映射。显式清单优先，空列表会被跳过。提供清单后，`--only` 只筛选执行用例，注册检查仍覆盖清单中的全部非空项。R3 请指定 `--inventory inventories/deployment-r3.json`，Jenkins 可将这个路径填入 `INVENTORY_FILE`。R3 安装 171 个工作流包和 3 个工具扩展。6 个重复 ID 按实际注册来源归属，去重后有 169 个来源、4,700 个 ID。旧版清单仅供历史部署核对。
 
 ## 增强能力（缓存刷新、随机纹理图、OOM 边界保护与内存泄漏检测）
 

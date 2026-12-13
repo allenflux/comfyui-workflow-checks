@@ -121,6 +121,22 @@ class ReliabilityTests(unittest.TestCase):
                 self.assertEqual(suite.execute(self.api, info, case, graph, expected)[0], "rejected")
 
     @patch("reliability.time.sleep")
+    def test_local_facefusion_contract(self, _sleep):
+        info = {"FaceFusionNode": {"python_module": "custom_nodes.comfyui-facefusion-node-offline"},
+                "EmptyImage": {}}
+        (name, case, graph, expected), = suite.config_contract_scenarios(info)
+        self.assertEqual(name, "facefusion_missing_target")
+        self.assertEqual(set(graph), {"1", "3"})
+        self.assertEqual(graph["3"]["inputs"]["source_image"], ["1", 0])
+        self.assertFalse({"target_image", "target_video_path", "server_endpoint"} & graph["3"]["inputs"].keys())
+        for message, result in [("请连接 target_image 或指定 target_video_path", "rejected"),
+                                ("缺少本地模型", "unexpected_contract_error")]:
+            err = dict(node_id="3", exception_type="ValueError", exception_message=message)
+            self.api.call.side_effect = [{"prompt_id": "p"}, {"p": {"status": {
+                "messages": [["execution_error", err]]}}}]
+            self.assertEqual(suite.execute(self.api, info, case, graph, expected)[0], result)
+
+    @patch("reliability.time.sleep")
     def test_config_contract_scenarios(self, _sleep):
         info = {
             "PreviewAny": {},
@@ -128,7 +144,7 @@ class ReliabilityTests(unittest.TestCase):
             "DreaminaSeedanceTextToVideo": {"python_module": "custom_nodes.comfyui-dreamina-seedance-offline"},
             "FacefusionAPINode": {
                 "python_module": "custom_nodes.comfyui-facefusionapi-node-offline",
-                "input": {"required": {"server_endpoint": ["STRING", {"default": "https://configured.invalid"}]}},
+                "input": {"required": {"server_endpoint": ["STRING", {"default": ""}]}},
             },
             "AutomaticSpeakerSeparation": {"python_module": "custom_nodes.comfyui-speaker-separation-offline"},
         }
@@ -136,7 +152,7 @@ class ReliabilityTests(unittest.TestCase):
         names = [x[0] for x in items]
         self.assertIn("dreamina_missing_base_url", names)
         self.assertIn("speaker_sep_empty_media", names)
-        # Configured FacefusionAPINode must be skipped so we never hit a live external endpoint
+        # A legacy API-only deployment must never be called, even with an empty endpoint.
         self.assertNotIn("facefusionapi_missing_endpoint", names)
         name, case, graph, expected = items[0]
         err = dict(node_id=expected[1], exception_type="ValueError",

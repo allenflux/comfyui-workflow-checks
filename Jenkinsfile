@@ -24,7 +24,7 @@ pipeline {
         booleanParam(name: 'RANDOM_IMAGES', defaultValue: true,
                      description: '为含图工作流动态生成随机纹理 PNG 并通过 /upload/image 注入，替代纯色 EmptyImage。')
         string(name: 'INVENTORY_FILE', defaultValue: '', trim: true,
-               description: '可选：指定部署清单 JSON（如 inventories/offline-172.json）检查全量 172 包注册状态。')
+               description: 'R3 使用 inventories/deployment-r3.json 核对 4,700 个节点 ID 及实际注册来源。')
         booleanParam(name: 'CHECK_EXTENSIONS', defaultValue: false,
                      description: 'standard 模式下额外巡检前端 /extensions 静态资源是否返回 200 且无外网 CDN 引用。')
     }

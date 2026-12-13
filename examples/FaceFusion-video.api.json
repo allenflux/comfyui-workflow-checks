@@ -1,0 +1,56 @@
+{
+  "1": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "source.png"
+    }
+  },
+  "3": {
+    "class_type": "FaceFusionNode",
+    "inputs": {
+      "filename_prefix": "FaceFusion",
+      "subfolder": "",
+      "output_video_encoder": "libx264",
+      "output_video_preset": "veryfast",
+      "output_video_quality": 80,
+      "output_video_scale": 1.0,
+      "output_image_quality": 90,
+      "output_image_scale": 1.0,
+      "output_audio_encoder": "aac",
+      "output_audio_quality": 80,
+      "output_audio_volume": 100,
+      "temp_frame_format": "png",
+      "encrypt_video": false,
+      "encryption_method": "AES-GCM",
+      "encryption_key": "",
+      "face_swapper": true,
+      "face_enhancer": false,
+      "frame_enhancer": false,
+      "frame_colorizer": false,
+      "lip_syncer": false,
+      "log_level": "info",
+      "execution_provider": "cuda",
+      "execution_thread_count": 4,
+      "face_swapper_model": "hyperswap_1a_256",
+      "face_swapper_pixel_boost": "256x256",
+      "face_swapper_weight": 0.5,
+      "face_enhancer_model": "gfpgan_1.4",
+      "face_detector_model": "scrfd",
+      "face_enhancer_blend": 80,
+      "face_detector_size": "640x640",
+      "face_detector_score": 0.4,
+      "face_landmarker_score": 0.5,
+      "face_selector_mode": "one",
+      "reference_face_position": 0,
+      "reference_face_distance": 0.3,
+      "reference_frame_number": 0,
+      "fps": 24.0,
+      "source_image": [
+        "1",
+        0
+      ],
+      "face_selector_gender": "none",
+      "target_video_path": "target.mp4"
+    }
+  }
+}
