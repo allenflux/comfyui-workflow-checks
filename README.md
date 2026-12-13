@@ -22,9 +22,11 @@
 
 上表列出安装版本和执行前提。CPU 环境下 `122` 无法通过，需在部署后的 GPU 实例上单独验收。
 
-## 本地 Wan 文生视频
+## 本地 Wan 与在线 Dreamina
 
-Dreamina 1.0.6 进入迁移期，旧版及其缺配置测试保留。已有 R3 节点包可直接导入 [Wan 界面工作流](examples/Wan-2.1-T2V.workflow.json)。[迁移说明](examples/Wan-2.1-T2V.md) 列出了模型文件、API 模板和无声 MP4 的输出方式。本次仅覆盖文生视频。
+Dreamina 1.0.6 保留三个在线节点。调用服务时设置节点参数 `base_url`，或开启 `use_env_url` 并配置 `DREAMINA_BASE_URL`。默认测试只检查缺配置时的错误和恢复，不提交远程生成任务。
+
+本地文生视频可直接导入 [Wan 界面工作流](examples/Wan-2.1-T2V.workflow.json)。[使用说明](examples/Wan-2.1-T2V.md) 列出了模型文件、API 模板和无声 MP4 的输出方式。安装了 R3 节点并挂载对应模型的实例无需再装节点。
 
 ## 本地 FaceFusion 验证
 
