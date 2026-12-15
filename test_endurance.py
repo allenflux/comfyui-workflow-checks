@@ -52,18 +52,23 @@ class EnduranceTests(unittest.TestCase):
             "ModelSamplingSD3": {}, "EmptyHunyuanLatentVideo": {},
             "VHS_VideoCombine": {"python_module": "custom_nodes.comfyui-videohelpersuite-offline"},
             "Apply CLAHE": {"python_module": "custom_nodes.comfyui-off-suite-offline"},
+            "FaceFusionNode": {"python_module": "custom_nodes.comfyui-facefusion-node-offline"},
+            "LoadImage": {},
+            "RepeatImageBatch": {},
         }
         opts = types.SimpleNamespace(
             standard_per_cycle=6, include_extremes=True, include_vae=True,
             heavy_every_cycles=2, heavy_frames="17,33", heavy_timeout=300,
+            facefusion_every_cycles=2, face_frames="24,36", face_video_path=None,
         )
         plan1 = end.build_cycle_plan(1, root, cases, index, info, 100, opts)
         groups1 = {g for g, *_ in plan1}
         self.assertEqual(groups1, {"standard", "soak", "oom_guard", "negative", "config_contract", "recovery", "vae"})
 
-        plan2 = end.build_cycle_plan(2, root, cases, index, info, 100, opts)
+        plan2 = end.build_cycle_plan(2, root, cases, index, info, 100, opts, ff_assets=("s.png", "t.png", True))
         groups2 = {g for g, *_ in plan2}
         self.assertIn("heavy_video", groups2)
+        self.assertIn("facefusion_video", groups2)
 
 
 if __name__ == "__main__":

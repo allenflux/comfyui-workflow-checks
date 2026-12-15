@@ -384,6 +384,133 @@ def heavy_video_cases(info, seed, frame_ladder=(17, 33), flux_steps=4, wan_steps
     return cases_out
 
 
+def build_facefusion_video_case(
+    root, info, name, seed, frames=24, width=384, height=384,
+    source_image_name=None, target_image_name=None, target_video_path=None,
+    enable_swapper=False, enable_enhancer=True,
+):
+    """Build a multi-frame CUDA FaceFusionNode video workload from the canonical example template."""
+    if "FaceFusionNode" not in info:
+        raise RuntimeError("missing_facefusion_node")
+    graph = check.json_file(root / "examples" / "FaceFusion-smoke-video.api.json")
+    ff = graph["3"]["inputs"]
+    ff["filename_prefix"] = f"FFMix_{name}_{seed}"
+    ff["subfolder"] = "FaceFusionChecks"
+    ff["execution_provider"] = "cuda"
+    ff["execution_thread_count"] = 4
+    ff["face_swapper"] = bool(enable_swapper)
+    ff["face_enhancer"] = bool(enable_enhancer)
+    ff["fps"] = 24.0
+
+    if target_video_path and source_image_name and "LoadImage" in info:
+        graph["1"] = {"class_type": "LoadImage", "inputs": {"image": source_image_name}}
+        del graph["2"]
+        ff.pop("target_image", None)
+        ff["target_video_path"] = target_video_path
+    elif source_image_name and target_image_name and "LoadImage" in info and "RepeatImageBatch" in info:
+        graph["1"] = {"class_type": "LoadImage", "inputs": {"image": source_image_name}}
+        graph["4"] = {"class_type": "LoadImage", "inputs": {"image": target_image_name}}
+        graph["2"] = {"class_type": "RepeatImageBatch", "inputs": {"image": ["4", 0], "amount": int(frames)}}
+        ff["target_image"] = ["2", 0]
+    else:
+        graph["1"]["inputs"].update(width=width, height=height, batch_size=1, color=seed & 0xffffff)
+        graph["2"]["inputs"].update(width=width, height=height, batch_size=int(frames), color=(seed * 31 + 17) & 0xffffff)
+        ff["face_swapper"] = False
+        ff["face_enhancer"] = True
+
+    ff_mod = info.get("FaceFusionNode", {}).get("python_module", "")
+    pkg = ff_mod.split("custom_nodes.", 1)[1] if ff_mod.startswith("custom_nodes.") else "comfyui-facefusion-node-offline"
+    case = dict(
+        file=f"ff-{name}.json",
+        package=pkg,
+        target="3",
+        output="3",
+        output_class="FaceFusionNode",
+        allow_self_output=True,
+        expect=dict(kind="video", format="mp4", min_bytes=512, allow_subfolder=True, allow_output_type=True),
+    )
+    return name, case, graph
+
+
+def prepare_face_portraits(api, info, seed, face_source_url=None, timeout=180):
+    """Prepare real human face source/target PNGs in ComfyUI input/ for full face_swapper+enhancer stress.
+
+    1. If `face_source_url` is provided, downloads and uploads it as source/target.
+    2. Else if FLUX.1-dev is mounted, generates two distinct crisp 512x512 studio portraits on the fly
+       so scrfd detects faces on 100% of frames and runs full hyperswap + gfpgan CUDA video swap.
+    3. Otherwise returns (None, None, False) so caller falls back to enhancer-only multi-frame video.
+    """
+    if "LoadImage" not in info:
+        return None, None, False
+    if face_source_url:
+        raw, ext = check.fetch_image_from_url(face_source_url, timeout=api.timeout)
+        r1 = api.upload_image(raw, f"_wf_ff_src{ext}", image_type="input", overwrite=True)
+        r2 = api.upload_image(raw, f"_wf_ff_tgt{ext}", image_type="input", overwrite=True)
+        return r1["name"], r2["name"], True
+
+    unets = _combo_options(info, "UNETLoader", "unet_name")
+    clips = _combo_options(info, "DualCLIPLoader", "clip_name1")
+    vaes = _combo_options(info, "VAELoader", "vae_name")
+    flux_unet = _pick_model(unets, ["flux1-dev-fp8.safetensors", "FLUX1/flux1-dev-fp8.safetensors", "nvfp4/flux1-dev-nvfp4.safetensors", "flux1-dev"])
+    flux_t5 = _pick_model(clips, ["t5xxl_fp8_e4m3fn_scaled.safetensors", "t5xxl_fp8_e4m3fn.safetensors", "t5/t5xxl_fp8_e4m3fn.safetensors"])
+    flux_clip_l = _pick_model(clips, ["clip_l.safetensors"])
+    flux_vae = _pick_model(vaes, ["ae.safetensors", "FLUX1/ae.safetensors"])
+    if not (all([flux_unet, flux_t5, flux_clip_l, flux_vae]) and all(
+        n in info for n in ("UNETLoader", "DualCLIPLoader", "VAELoader", "CLIPTextEncode",
+                            "FluxGuidance", "EmptySD3LatentImage", "KSampler", "VAEDecode", "PreviewImage")
+    )):
+        return None, None, False
+
+    wdtype = "fp8_e4m3fn" if "fp8" in flux_unet.lower() else "default"
+    prompts = [
+        ("_wf_ff_src.png", "close-up front-facing studio headshot portrait of a young woman looking straight at camera, clear face, sharp focus, plain neutral background", seed + 101),
+        ("_wf_ff_tgt.png", "close-up front-facing studio headshot portrait of a young man looking straight at camera, clear face, sharp focus, plain neutral background", seed + 202),
+    ]
+    uploaded = []
+    for fname, prompt_text, pseed in prompts:
+        graph = {
+            "1": {"class_type": "UNETLoader", "inputs": {"unet_name": flux_unet, "weight_dtype": wdtype}},
+            "2": {"class_type": "DualCLIPLoader", "inputs": {"clip_name1": flux_t5, "clip_name2": flux_clip_l, "type": "flux"}},
+            "3": {"class_type": "VAELoader", "inputs": {"vae_name": flux_vae}},
+            "4": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": prompt_text}},
+            "5": {"class_type": "FluxGuidance", "inputs": {"conditioning": ["4", 0], "guidance": 3.5}},
+            "6": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": ""}},
+            "7": {"class_type": "EmptySD3LatentImage", "inputs": {"width": 512, "height": 512, "batch_size": 1}},
+            "8": {"class_type": "KSampler", "inputs": {
+                "model": ["1", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["7", 0],
+                "seed": pseed, "steps": 6, "cfg": 1.0,
+                "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0,
+            }},
+            "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["3", 0]}},
+            "10": {"class_type": "PreviewImage", "inputs": {"images": ["9", 0]}},
+        }
+        resp = api.call("/prompt", {"client_id": str(uuid4()), "prompt": graph})
+        pid = resp.get("prompt_id")
+        if not pid:
+            return None, None, False
+        deadline = time.monotonic() + timeout
+        img_bytes = None
+        while time.monotonic() < deadline:
+            time.sleep(0.3)
+            rec = api.call("/history/" + quote(pid, safe="")).get(pid)
+            if not rec:
+                continue
+            status = rec.get("status", {})
+            if not status.get("completed") or status.get("status_str") != "success":
+                return None, None, False
+            imgs = rec.get("outputs", {}).get("10", {}).get("images", [])
+            if not imgs:
+                return None, None, False
+            q = check.parse.urlencode({"filename": imgs[0]["filename"], "type": imgs[0].get("type", "temp")})
+            img_bytes = api.call("/view?" + q, binary=True)
+            break
+        if not img_bytes:
+            return None, None, False
+        up = api.upload_image(img_bytes, fname, image_type="input", overwrite=True)
+        uploaded.append(up["name"])
+    return uploaded[0], uploaded[1], True
+
+
 def vae_cases(root, info, rounds, seed, clahe_package="custom_nodes.comfyui-off-suite-offline"):
     graph = check.json_file(root/"examples"/"vae-roundtrip.json")
     name = graph["3"]["inputs"]["vae_name"]
@@ -544,12 +671,18 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--url", default="http://127.0.0.1:8188")
     p.add_argument("--reports", type=Path, required=True)
-    p.add_argument("--mode", choices=["smoke","negative","soak","vae","oom_guard","config_contract","heavy_video"], required=True)
+    p.add_argument("--mode", choices=["smoke","negative","soak","vae","oom_guard","config_contract","heavy_video","facefusion_mix"], required=True)
     p.add_argument("--rounds", type=int, default=6, choices=range(1,101), metavar="1..100")
     p.add_argument("--heavy-frames", default="17,33",
                    help="Comma-separated frame counts for Wan2.1 video ladder in heavy_video mode (e.g. 17,33)")
+    p.add_argument("--face-frames", default="24,36",
+                   help="Comma-separated frame counts for FaceFusionNode video jobs in facefusion_mix mode (e.g. 24,36)")
+    p.add_argument("--face-source-url", default=None,
+                   help="Optional HTTP(S) portrait URL for facefusion_mix (if omitted, auto-generates real portraits via FLUX.1 when mounted)")
+    p.add_argument("--face-video-path", default=None,
+                   help="Optional server-local target MP4 path for FaceFusionNode in facefusion_mix mode")
     p.add_argument("--heavy-timeout", type=int, default=300,
-                   help="Per-stage execution timeout in seconds for heavy_video mode")
+                   help="Per-stage execution timeout in seconds for heavy_video / facefusion_mix mode")
     p.add_argument("--soak-profile", choices=["standard", "extended"], default="standard",
                    help="Soak workload mix: standard (6 core cases) or extended (adds KJNodes resize + VHS frame batch)")
     p.add_argument("--random-images", action="store_true",
@@ -593,7 +726,7 @@ def main():
             print("completed",len(records),flush=True)
         return result
     try:
-        if opts.mode == "heavy_video" and not api.pending():
+        if opts.mode in ("heavy_video", "facefusion_mix") and not api.pending():
             api.free_cache(unload_models=True, settle_seconds=2.0)
         monitor.sample()
         monitor.ready()
@@ -690,12 +823,134 @@ def main():
                 raise RuntimeError(f"ram_leak_suspected_{ram_drop_gib}GiB")
             if opts.max_vram_drop_gib > 0 and vram_drop_gib > opts.max_vram_drop_gib:
                 raise RuntimeError(f"vram_leak_suspected_{vram_drop_gib}GiB")
+        if opts.mode == "facefusion_mix":
+            if "FaceFusionNode" not in info:
+                raise RuntimeError("missing_facefusion_node")
+            ff_frames = [int(x.strip()) for x in opts.face_frames.split(",") if x.strip()] or [24, 36]
+            # Arm a temp-file restart canary to catch silent K8s Pod OOM-kill restarts mid-run
+            canary_graph = {
+                "1": {"class_type": "EmptyImage", "inputs": {"width": 32, "height": 32, "batch_size": 1, "color": seed & 0xffffff}},
+                "2": {"class_type": "PreviewImage", "inputs": {"images": ["1", 0]}},
+            }
+            c_resp = api.call("/prompt", {"client_id": str(uuid4()), "prompt": canary_graph})
+            canary_pid = c_resp.get("prompt_id")
+            canary_file = None
+            if canary_pid:
+                c_dl = time.monotonic() + 30
+                while time.monotonic() < c_dl:
+                    time.sleep(0.2)
+                    c_rec = api.call("/history/" + quote(canary_pid, safe="")).get(canary_pid)
+                    if c_rec:
+                        imgs = c_rec.get("outputs", {}).get("2", {}).get("images", [])
+                        if imgs:
+                            canary_file = imgs[0]["filename"]
+                        break
+
+            def _assert_no_pod_restart(stage_label):
+                if canary_file:
+                    try:
+                        api.call("/view?" + check.parse.urlencode({"filename": canary_file, "type": "temp"}), binary=True)
+                    except HTTPError as exc:
+                        if exc.code == 404:
+                            raise RuntimeError(f"pod_restart_detected_after_{stage_label}")
+                        raise
+                if canary_pid:
+                    rec = api.call("/history/" + quote(canary_pid, safe=""))
+                    if canary_pid not in rec:
+                        raise RuntimeError(f"pod_restart_detected_after_{stage_label}")
+
+            src_name, tgt_name, has_real_faces = prepare_face_portraits(
+                api, info, seed, face_source_url=opts.face_source_url, timeout=opts.heavy_timeout
+            )
+            print(
+                f"[facefusion_mix] portraits ready: real_faces={has_real_faces} src={src_name} tgt={tgt_name} frames={ff_frames}",
+                flush=True,
+            )
+            api.free_cache(unload_models=True, settle_seconds=2.0)
+            baseline = monitor.sample()
+            oom_list = list(oom_guard_scenarios(index, info))
+            try:
+                hv_pool = heavy_video_cases(info, seed, frame_ladder=(17,))
+            except RuntimeError:
+                hv_pool = []
+
+            for r_idx in range(1, opts.rounds + 1):
+                # 1. FaceFusion CUDA Video Job A (first frame tier)
+                f1 = ff_frames[0]
+                fname1, fc1, fg1 = build_facefusion_video_case(
+                    root, info, f"r{r_idx}_vidA_{f1}f", seed + r_idx * 101,
+                    frames=f1, source_image_name=src_name, target_image_name=tgt_name,
+                    target_video_path=opts.face_video_path,
+                    enable_swapper=has_real_faces, enable_enhancer=True,
+                )
+                print(f"[facefusion_mix R{r_idx}/{opts.rounds}] 1/4 {fname1} ...", flush=True)
+                if run("facefusion", fname1, fc1, fg1, turn=r_idx, timeout=opts.heavy_timeout, min_gpu_free_gib=1.0) != "pass":
+                    raise RuntimeError(f"facefusion_failed:{fname1}")
+                _assert_no_pod_restart(fname1)
+
+                # 2. Immediately alternate to heavy PyTorch workload (Wan2.1 14B or FLUX.1 12B, NO /free!)
+                if hv_pool:
+                    hname, hc, hg = copy.deepcopy(hv_pool[(r_idx - 1) % len(hv_pool)])
+                    # Perturb seed so every round executes fresh
+                    if "8" in hg and "seed" in hg["8"].get("inputs", {}):
+                        hg["8"]["inputs"]["seed"] = seed + r_idx * 7919
+                    print(f"[facefusion_mix R{r_idx}/{opts.rounds}] 2/4 heavy_alt:{hname} ...", flush=True)
+                    if run("heavy_alt", f"r{r_idx}_{hname}", hc, hg, turn=r_idx, timeout=opts.heavy_timeout, min_gpu_free_gib=1.0) != "pass":
+                        raise RuntimeError(f"heavy_alt_failed:{hname}")
+                    _assert_no_pod_restart(hname)
+
+                # 3. Mixed other tasks (soak image/video batch + 1 OOM guard + recovery, NO /free!)
+                for _, sc, sg in list(variations(index, 1, seed + r_idx * 313, profile="extended"))[:4]:
+                    if run("mixed_other", f"r{r_idx}_{sc['file'][:3]}", sc, sg, turn=r_idx, timeout=90, min_gpu_free_gib=1.0) != "pass":
+                        raise RuntimeError(f"mixed_other_failed:{sc['file'][:3]}")
+                if oom_list:
+                    oname, rec_ref, oc, og, oexp = oom_list[(r_idx - 1) % len(oom_list)]
+                    if run("oom_guard", f"r{r_idx}_{oname}", oc, og, oexp, turn=r_idx, timeout=60, min_gpu_free_gib=1.0) != "rejected":
+                        raise RuntimeError(f"oom_guard_failed:{oname}")
+                    rc_case, rc_graph = recovery(index, rec_ref, seed + r_idx * 509)
+                    if run("recovery", f"r{r_idx}_{oname}_rec", rc_case, rc_graph, turn=r_idx, timeout=90, min_gpu_free_gib=1.0) != "pass":
+                        raise RuntimeError(f"recovery_failed:{oname}")
+                _assert_no_pod_restart(f"mixed_r{r_idx}")
+
+                # 4. Heavier FaceFusion CUDA Video Job B right on top of resident PyTorch VRAM (NO /free!)
+                f2 = ff_frames[-1]
+                fname2, fc2, fg2 = build_facefusion_video_case(
+                    root, info, f"r{r_idx}_vidB_{f2}f", seed + r_idx * 919,
+                    frames=f2, source_image_name=src_name, target_image_name=tgt_name,
+                    target_video_path=opts.face_video_path,
+                    enable_swapper=has_real_faces, enable_enhancer=True,
+                )
+                print(f"[facefusion_mix R{r_idx}/{opts.rounds}] 4/4 {fname2} (under resident VRAM pressure) ...", flush=True)
+                if run("facefusion", fname2, fc2, fg2, turn=r_idx, timeout=opts.heavy_timeout, min_gpu_free_gib=1.0) != "pass":
+                    raise RuntimeError(f"facefusion_failed:{fname2}")
+                _assert_no_pod_restart(fname2)
+
+            api.free_cache(unload_models=True, settle_seconds=2.0)
+            after = settle_after_free(monitor, max_wait=20.0)
+            peak_vram_used = max((s["gpu_total"] - s["gpu_free"]) for s in monitor.samples) / 2**30
+            peak_ram_used = max(((s.get("ram_total") or 0) - s["ram_free"]) for s in monitor.samples if s.get("ram_total")) / 2**30 if any(s.get("ram_total") for s in monitor.samples) else None
+            ram_drop_gib = round((baseline["ram_free"] - after["ram_free"]) / 2**30, 3)
+            vram_drop_gib = round((baseline["gpu_free"] - after["gpu_free"]) / 2**30, 3)
+            leak_summary = dict(
+                real_faces=has_real_faces,
+                peak_vram_used_gib=round(peak_vram_used, 2),
+                peak_ram_used_gib=round(peak_ram_used, 2) if peak_ram_used is not None else None,
+                ram_drop_gib=ram_drop_gib,
+                vram_drop_gib=vram_drop_gib,
+                max_ram_drop_gib=opts.max_ram_drop_gib,
+                max_vram_drop_gib=opts.max_vram_drop_gib,
+            )
+            print("FACEFUSION_MIX_MEMORY", leak_summary, flush=True)
+            if opts.max_ram_drop_gib > 0 and ram_drop_gib > opts.max_ram_drop_gib:
+                raise RuntimeError(f"ram_leak_suspected_{ram_drop_gib}GiB")
+            if opts.max_vram_drop_gib > 0 and vram_drop_gib > opts.max_vram_drop_gib:
+                raise RuntimeError(f"vram_leak_suspected_{vram_drop_gib}GiB")
         monitor.sample()
         monitor.ready()
     except Exception as exc:
         stop = str(exc) if type(exc) is RuntimeError else type(exc).__name__
     finally:
-        if opts.mode == "heavy_video":
+        if opts.mode in ("heavy_video", "facefusion_mix"):
             try:
                 if not api.pending():
                     api.free_cache(unload_models=True, settle_seconds=1.0)

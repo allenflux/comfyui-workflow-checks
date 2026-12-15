@@ -242,8 +242,8 @@ def perturb_static_sources(graph, seed):
     return mutated
 
 
-def build_cycle_plan(cycle_idx, root, cases, index, info, seed, opts):
-    """Build one mixed-workload cycle combining standard, soak, extreme, VAE, and heavy_video."""
+def build_cycle_plan(cycle_idx, root, cases, index, info, seed, opts, ff_assets=None):
+    """Build one mixed-workload cycle combining standard, soak, extreme, VAE, FaceFusion, and heavy_video."""
     items = []  # (group, name, case, graph, expected, timeout)
 
     # 1. Round-robin slice across all 109 workflows
@@ -300,6 +300,23 @@ def build_cycle_plan(cycle_idx, root, cases, index, info, seed, opts):
         except RuntimeError:
             pass
 
+    # 6. Heavy local FaceFusion CUDA video swap + enhancer alternating with other workloads!
+    ff_every = getattr(opts, "facefusion_every_cycles", 0)
+    if ff_every > 0 and cycle_idx % ff_every == 0 and "FaceFusionNode" in info:
+        ff_frames = [int(x.strip()) for x in getattr(opts, "face_frames", "24,36").split(",") if x.strip()] or [24, 36]
+        frames_choice = ff_frames[(cycle_idx // ff_every - 1) % len(ff_frames)]
+        src_name, tgt_name, has_real = ff_assets if ff_assets else (None, None, False)
+        try:
+            fname, fc, fg = rel.build_facefusion_video_case(
+                root, info, f"c{cycle_idx}_{frames_choice}f", seed + cycle_idx * 389,
+                frames=frames_choice, source_image_name=src_name, target_image_name=tgt_name,
+                target_video_path=getattr(opts, "face_video_path", None),
+                enable_swapper=has_real, enable_enhancer=True,
+            )
+            items.append(("facefusion_video", fname, fc, fg, None, opts.heavy_timeout))
+        except RuntimeError:
+            pass
+
     return items
 
 
@@ -315,6 +332,14 @@ def main():
                    help="Run heavy_video (FLUX 12B <-> Wan2.1 14B) every N cycles (0 to disable)")
     p.add_argument("--heavy-frames", default="17,33",
                    help="Comma-separated Wan2.1 frame ladder in heavy_video cycles")
+    p.add_argument("--facefusion-every-cycles", type=int, default=2,
+                   help="Run heavy local FaceFusion CUDA video swap/enhance every N cycles (0 to disable)")
+    p.add_argument("--face-frames", default="24,36",
+                   help="Comma-separated FaceFusion video frame counts to alternate (e.g. 24,36)")
+    p.add_argument("--face-source-url", default=None,
+                   help="Optional portrait URL for FaceFusion video swaps (else auto-generated via FLUX.1)")
+    p.add_argument("--face-video-path", default=None,
+                   help="Optional server-local MP4 path for FaceFusionNode")
     p.add_argument("--heavy-timeout", type=int, default=360)
     p.add_argument("--no-extremes", dest="include_extremes", action="store_false", default=True)
     p.add_argument("--no-vae", dest="include_vae", action="store_false", default=True)
@@ -359,6 +384,15 @@ def main():
     baseline = sample_stats(api)
     info = api.call("/object_info")
     detector.arm_temp_canary(seed)
+    ff_assets = (None, None, False)
+    if opts.facefusion_every_cycles > 0 and "FaceFusionNode" in info:
+        try:
+            ff_assets = rel.prepare_face_portraits(
+                api, info, seed, face_source_url=opts.face_source_url, timeout=opts.heavy_timeout
+            )
+            print(f"[{utc_iso()}] [FACEFUSION_ASSETS] real_faces={ff_assets[2]} src={ff_assets[0]} tgt={ff_assets[1]}", flush=True)
+        except Exception as exc:
+            print(f"[{utc_iso()}] [FACEFUSION_ASSETS_FALLBACK] {type(exc).__name__}: {exc}", flush=True)
     print(
         f"[{utc_iso()}] [ENDURANCE START] duration={opts.duration_hours}h | version={baseline['comfyui_version']} "
         f"| baseline RAM={baseline['ram_used_gib']}/{baseline['ram_total_gib']} GiB "
@@ -384,7 +418,7 @@ def main():
         while time.monotonic() < deadline and not stop_requested:
             cycle_idx += 1
             c_start = time.monotonic()
-            plan = build_cycle_plan(cycle_idx, root, cases, index, info, seed, opts)
+            plan = build_cycle_plan(cycle_idx, root, cases, index, info, seed, opts, ff_assets=ff_assets)
             c_ok = c_cached = c_err = 0
             uploaded_cache = {}
 

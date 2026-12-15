@@ -197,6 +197,33 @@ class ReliabilityTests(unittest.TestCase):
             with self.subTest(name=name):
                 check.validate_graph(case, graph)
 
+    def test_facefusion_video_case_variants(self):
+        with self.assertRaisesRegex(RuntimeError, "missing_facefusion_node"):
+            suite.build_facefusion_video_case(self.root, {}, "t", 1)
+        info = {
+            "FaceFusionNode": {"python_module": "custom_nodes.comfyui-facefusion-node-offline"},
+            "LoadImage": {},
+            "RepeatImageBatch": {},
+        }
+        # 1. Multi-frame real face swapper + enhancer variant
+        _, c1, g1 = suite.build_facefusion_video_case(
+            self.root, info, "swap24", 42, frames=24,
+            source_image_name="_wf_ff_src.png", target_image_name="_wf_ff_tgt.png",
+            enable_swapper=True, enable_enhancer=True,
+        )
+        self.assertEqual(check.validate_graph(c1, g1), "FaceFusionNode")
+        self.assertEqual(g1["2"]["class_type"], "RepeatImageBatch")
+        self.assertEqual(g1["2"]["inputs"]["amount"], 24)
+        self.assertTrue(g1["3"]["inputs"]["face_swapper"])
+        self.assertTrue(g1["3"]["inputs"]["face_enhancer"])
+
+        # 2. Fallback enhancer-only multi-frame video variant (no portraits)
+        _, c2, g2 = suite.build_facefusion_video_case(self.root, info, "enh12", 43, frames=12)
+        self.assertEqual(check.validate_graph(c2, g2), "FaceFusionNode")
+        self.assertEqual(g2["2"]["inputs"]["batch_size"], 12)
+        self.assertFalse(g2["3"]["inputs"]["face_swapper"])
+        self.assertTrue(g2["3"]["inputs"]["face_enhancer"])
+
 
 if __name__ == "__main__":
     unittest.main()

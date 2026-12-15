@@ -394,7 +394,7 @@ def check_video(raw, spec):
 def validate_graph(case, graph):
     target = case["target"]
     output = case["output"]
-    assert_type = {"text": "PreviewAny", "image": "PreviewImage", "video": "VHS_VideoCombine"}[case["expect"]["kind"]]
+    assert_type = case.get("output_class") or {"text": "PreviewAny", "image": "PreviewImage", "video": "VHS_VideoCombine"}[case["expect"]["kind"]]
     if graph[output]["class_type"] != assert_type:
         raise ValueError("incorrect_output_node")
     seen, pending = set(), [output]
@@ -405,23 +405,39 @@ def validate_graph(case, graph):
             for value in graph[k]["inputs"].values():
                 if isinstance(value, list) and len(value) == 2 and isinstance(value[0], str) and value[0] in graph:
                     pending.append(value[0])
-    if target not in seen or target == output or set(graph) != seen:
+    allow_self = bool(case.get("allow_self_output"))
+    if target not in seen or (not allow_self and target == output) or set(graph) != seen:
         raise ValueError("disconnected_graph")
     return graph[target]["class_type"]
+
+
+def _safe_artifact_query(item, allow_subfolder=False, allow_output_type=False):
+    allowed_types = ("temp", "output") if allow_output_type else ("temp",)
+    ftype = item.get("type", "")
+    fname = item.get("filename", "")
+    sub = item.get("subfolder", "") or ""
+    if ftype not in allowed_types or not fname or "/" in fname or "\\" in fname or ".." in fname:
+        raise ValueError("unexpected_artifact")
+    if sub:
+        if not allow_subfolder or ".." in sub or sub.startswith("/") or "\\" in sub:
+            raise ValueError("unexpected_artifact")
+    params = {"filename": fname, "type": ftype}
+    if sub:
+        params["subfolder"] = sub
+    return parse.urlencode(params)
 
 
 def check_output(api, case, entry):
     spec = case["expect"]
     data = entry["outputs"].get(case["output"], {})
+    allow_sub = bool(spec.get("allow_subfolder"))
+    allow_out = bool(spec.get("allow_output_type"))
     if spec["kind"] == "image":
         images = data.get("images", [])
         if not images or len(images) > 24:
             raise ValueError("invalid_image_count")
         for image in images:
-            if (image["type"] != "temp" or "/" in image["filename"] or
-                    "\\" in image["filename"] or image.get("subfolder", "")):
-                raise ValueError("unexpected_artifact")
-            query = parse.urlencode({"filename": image["filename"], "type": "temp"})
+            query = _safe_artifact_query(image, allow_subfolder=allow_sub, allow_output_type=allow_out)
             check_png(api.call("/view?" + query, binary=True), spec)
     elif spec["kind"] == "text":
         texts = data.get("text", [])
@@ -431,11 +447,7 @@ def check_output(api, case, entry):
         items = data.get("gifs") or data.get("videos") or []
         if not items:
             raise ValueError("missing_video_output")
-        item = items[0]
-        if (item.get("type") not in ("temp", "output") or "/" in item.get("filename", "") or
-                "\\" in item.get("filename", "") or item.get("subfolder", "")):
-            raise ValueError("unexpected_artifact")
-        query = parse.urlencode({"filename": item["filename"], "type": item["type"]})
+        query = _safe_artifact_query(items[0], allow_subfolder=allow_sub, allow_output_type=True)
         check_video(api.call("/view?" + query, binary=True), spec)
     else:
         raise ValueError("unknown_assertion")
