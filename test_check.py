@@ -241,11 +241,14 @@ class Runner(unittest.TestCase):
         inv_path = ROOT / "inventories" / "offline-172.json"
         self.assertTrue(inv_path.is_file())
         inv = check.load_inventory_file(inv_path)
-        self.assertEqual(len(inv), 172)
+        self.assertEqual(len(inv), 170)
         dep_path = ROOT / "inventories" / "deployment-170.json"
         self.assertTrue(dep_path.is_file())
         dep = check.load_inventory_file(dep_path)
-        self.assertEqual(len(dep), 170)
+        self.assertEqual(len(dep), 168)
+        for removed in ("comfyui-facefusionapi-node-offline", "scheduler-monitor-offline"):
+            self.assertNotIn(removed, inv)
+            self.assertNotIn(removed, dep)
         for case in check.json_file(ROOT / "cases.json"):
             pkg = case["package"]
             if pkg in dep:

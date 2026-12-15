@@ -1,6 +1,6 @@
 {
-  "package_count": 170,
-  "total_class_types": 4701,
+  "package_count": 168,
+  "total_class_types": 4699,
   "packages": [
     {
       "name": "10s-comfy-nodes-offline",
@@ -1337,12 +1337,6 @@
         "FaceFusionFaceMaskerOptions",
         "FaceFusionMaskOptions",
         "FaceFusionNode"
-      ]
-    },
-    {
-      "name": "comfyui-facefusionapi-node-offline",
-      "class_types": [
-        "FacefusionAPINode"
       ]
     },
     {
@@ -5217,12 +5211,6 @@
         "SAM3_MaskBboxForwardFillLimit",
         "SAM3_Mask_BBOX_Backfill_Future",
         "SafeLoadVideoFFmpegPath"
-      ]
-    },
-    {
-      "name": "scheduler-monitor-offline",
-      "class_types": [
-        "SchedulerMonitorNode"
       ]
     },
     {

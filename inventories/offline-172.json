@@ -1,6 +1,6 @@
 {
   "description": "Full 172 offline ComfyUI custom node package inventory (statically extracted NODE_CLASS_MAPPINGS).",
-  "package_count": 172,
+  "package_count": 170,
   "packages": [
     {
       "name": "10s-comfy-nodes-offline",
@@ -1164,12 +1164,6 @@
         "FaceFusionFaceMaskerOptions",
         "FaceFusionMaskOptions",
         "FaceFusionNode"
-      ]
-    },
-    {
-      "name": "comfyui-facefusionapi-node-offline",
-      "class_types": [
-        "FacefusionAPINode"
       ]
     },
     {
@@ -4787,10 +4781,6 @@
         "SAM3_Mask_BBOX_Backfill_Future",
         "SafeLoadVideoFFmpegPath"
       ]
-    },
-    {
-      "name": "scheduler-monitor-offline",
-      "class_types": []
     },
     {
       "name": "sdxl-prompt-styler-offline",
