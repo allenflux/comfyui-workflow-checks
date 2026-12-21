@@ -44,10 +44,10 @@ python3 -B check.py --inventory inventories/deployment-170.json --registration-o
 
 | 节点包 | 版本 | 新增 ID | 主要覆盖范围 |
 | --- | --- | ---: | --- |
-| `comfyui-jakeupgrade-offline` | 2.7.10 | 91 | 包括 `CM_FloatToInt JK`、`CM_IntToFloat JK` |
+| `comfyui-jakeupgrade-offline` | 2.8.0 | 91 | 包括 `CM_FloatToInt JK`、`CM_IntToFloat JK` |
 | `comfyui-ycnodes-offline` | 1.0.6 | 27 | 图像处理和遮罩 |
-| `comfy-mtb-offline` | 0.5.15 | 25 | 包括 `Load Whisper (mtb)`、`Audio To Text (mtb)` |
-| `comfyui-mixlab-nodes-offline` | 0.47.1 | 20 | 音视频、语音和三维处理 |
+| `comfy-mtb-offline` | 0.5.16 | 25 | 包括 `Load Whisper (mtb)`、`Audio To Text (mtb)` |
+| `comfyui-mixlab-nodes-offline` | 0.47.2 | 20 | 音视频、语音和三维处理 |
 | `comfyui-art-venture-offline` | 1.1.16 | 8 | 加载器、适配器和采样器 |
 | `comfyui-controlnet-aux-offline` | 1.2.1 | 7 | 包括 `DWPreprocessor` 和姿态绘制 |
 | `comfyui-rmbg-offline` | 3.3.6 | 5 | 包括 `SAM3Segment` |
@@ -58,6 +58,17 @@ python3 -B check.py --inventory inventories/deployment-170.json --registration-o
 | `scheduler-monitor-offline` | 1.0.6 | 1 | `SchedulerMonitorNode` |
 
 注册检查不会提交工作流，也不验证模型推理或外部服务。常规冒烟仍为 109 条工作流。执行 Whisper、SAM3、DWPose 或 FantasyPortrait 前请按对应包说明准备本地模型和运行依赖。说话人分离还需配置 Pyannote 或 NeMo。`FacefusionAPINode` 依赖外部接口，本地 `FaceFusionNode` 的用例只覆盖本地引擎。监控服务需单独配置和验证。
+
+### 语音模型生命周期回归
+
+这四个版本保留原有节点 ID 和注册来源，工作流清单的计数不变。独立的离线包回归覆盖下表场景，不计入上方 109 条常规工作流。
+
+| 版本与变更 | 核对内容 |
+| --- | --- |
+| [Chatterbox 1.1.0](https://github.com/allenflux/comfyui-for-chatterbox-offline/pull/1) | 使用小型替身检查注意力钩子、默认音色恢复和中断清理。完整合成需要模型及音频和水印依赖 |
+| [Qwen3-TTS 1.1.1](https://github.com/allenflux/comfyui-fl-qwen3tts-offline/pull/2) | 12 Hz 模型、编解码器、缓存提示张量和中断后的重新加载 |
+| [VoxCPM2 0.3.8](https://github.com/allenflux/comfyui-voxcpm2-offline/pull/1) | `force_offload`、自动复用、异常清理和临时 PCM WAV。真实权重测试只加载和卸载模型 |
+| [MTB 0.5.16](https://github.com/allenflux/comfy-mtb-offline/pull/1) | Whisper 解码长度、注意力掩码、分段转录与模型卸载 |
 
 ## 旧工作流和节点来源
 
