@@ -238,32 +238,77 @@ class Runner(unittest.TestCase):
             self.assertEqual(inputs["encryption_key"], "")
 
     def test_offline_172_inventory(self):
-        inv_path = ROOT / "inventories" / "offline-172.json"
-        self.assertTrue(inv_path.is_file())
-        inv = check.load_inventory_file(inv_path)
-        self.assertEqual(len(inv), 172)
+        old = check.load_inventory_file(ROOT / "inventories" / "offline-172.json")
+        self.assertEqual(len(old), 172)
+        self.assertEqual(sum(bool(ids) for ids in old.values()), 168)
+
+    def test_offline_174_inventory(self):
+        inv_path = ROOT / "inventories" / "offline-174.json"
         dep_path = ROOT / "inventories" / "deployment-170.json"
-        self.assertTrue(dep_path.is_file())
+        inv = check.load_inventory_file(inv_path)
         dep = check.load_inventory_file(dep_path)
-        self.assertEqual(len(dep), 168)
-        self.assertEqual(sum(map(len, dep.values())), 4699)
-        self.assertEqual(len({node for ids in dep.values() for node in ids}), 4699)
-        self.assertEqual({name for name, ids in inv.items() if ids}, set(dep))
-        self.assertEqual(inv["comfyui-api-tools-offline"], [])
+        for path, inventory, count, total in ((inv_path, inv, 174, 4891), (dep_path, dep, 171, 4892)):
+            metadata = check.json_file(path)
+            self.assertEqual(metadata["package_count"], count)
+            self.assertEqual(metadata["total_class_types"], total)
+            self.assertEqual(len(metadata["packages"]), count)
+            self.assertEqual(len(inventory), count)
+            ids = [node for classes in inventory.values() for node in classes]
+            self.assertEqual((len(ids), len(set(ids))), (total, total))
+            self.assertNotIn("SplitImageChannels", ids)
+        self.assertEqual({name for name, ids in inv.items() if not ids}, {
+            "comfyui-api-tools-offline", "comfyui-model-manager-offline",
+            "comfyui-to-python-extension-offline", "zzz-cloudm2m-fix-offline",
+        })
+        expected = {name: ids for name, ids in inv.items() if ids}
+        self.assertEqual(len(expected), 170)
+        self.assertNotIn("websocket_image_save", inv)
+        self.assertEqual(dep, {**expected, "websocket_image_save": ["SaveImageWebsocket"]})
         for inventory in (inv, dep):
-            for node, owner in (("PainterI2V", "comfyui-painternodes-offline"),
-                                ("SimpleGenImageInterface", "comfyui-extra-api-offline")):
-                self.assertEqual([name for name, ids in inventory.items() if node in ids], [owner])
-        for removed in ("comfyui-facefusionapi-node-offline", "scheduler-monitor-offline",
-                        "comfyui-painteri2v-offline"):
-            self.assertNotIn(removed, inv)
-            self.assertNotIn(removed, dep)
+            self.assertNotIn("comfyui-painteri2v-offline", inventory)
+            owners = {node: name for name, ids in inventory.items() for node in ids}
+            for node, owner in {
+                "PainterI2V": "comfyui-painternodes-offline",
+                "SimpleGenImageInterface": "comfyui-extra-api-offline",
+                "KJSplitImageChannels": "comfyui-kjnodes-offline",
+                "LaMaInpainting": "comfyui-mixlab-nodes-offline",
+                "RES4LYFConditioningMultiply": "res4lyf-offline",
+                "WanBlockSwapLocal": "comfyui-wanblockswap-offline",
+                "Color": "comfyui-hakuimg-offline",
+                "SDXLPromptStyler": "sdxl-prompt-styler-offline",
+                "CM_FloatToInt JK": "comfyui-jakeupgrade-offline",
+                "CM_IntToFloat JK": "comfyui-jakeupgrade-offline",
+                "SAM3Segment": "comfyui-rmbg-offline",
+                "Audio To Text (mtb)": "comfy-mtb-offline",
+                "Load Whisper (mtb)": "comfy-mtb-offline",
+                "DWPreprocessor": "comfyui-controlnet-aux-offline",
+                "FacefusionAPINode": "comfyui-facefusionapi-node-offline",
+                "SchedulerMonitorNode": "scheduler-monitor-offline",
+            }.items():
+                self.assertEqual(owners.get(node), owner, node)
         for case in check.json_file(ROOT / "cases.json"):
             pkg = case["package"]
             self.assertIn(pkg, dep)
             graph = check.json_file(ROOT / "workflows" / case["file"])
             cls = graph[case["target"]]["class_type"]
             self.assertIn(cls, dep[pkg], f"{pkg} missing target {cls} in deployment-170.json")
+
+    def test_deployment_catalog_checks_core_module(self):
+        dep = check.load_inventory_file(ROOT / "inventories" / "deployment-170.json")
+        info = {node: {"python_module": "custom_nodes." + provider}
+                for provider, classes in dep.items() for node in classes}
+        info["SplitImageChannels"] = {"python_module": "comfy_extras.nodes_compositing"}
+        for module, expected in (("custom_nodes.websocket_image_save", "pass"),
+                                 ("custom_nodes.other", "provider_conflict"), (None, "missing")):
+            if module:
+                info["SaveImageWebsocket"] = {"python_module": module}
+            else:
+                del info["SaveImageWebsocket"]
+            rows = check.check_catalog(info, dep)
+            self.assertEqual(sum(row["expected"] for row in rows), 4892)
+            self.assertEqual(len(rows), 171)
+            for row in rows:
+                self.assertEqual(row["result"], expected if row["name"] == "websocket_image_save" else "pass")
 
     def test_legacy_node_previews(self):
         path = ROOT / "examples" / "legacy-nodes"

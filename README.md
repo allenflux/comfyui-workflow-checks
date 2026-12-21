@@ -10,7 +10,7 @@
 | 文本预览 | 60 例 | `PreviewAny` 的文本包含预期片段 |
 | 图像预览 | 49 例 | `PreviewImage` 返回临时 PNG，文件结构、块校验和与图像尺寸通过检查 |
 
-[用例清单](cases.json) 目前包含 **109 个包的 109 条工作流**，每包取一个目标节点。当前镜像的 168 个工作流包中还有 59 个未纳入常规自动执行，部分需要特定模型、受控文件、外部服务、专用硬件或独占环境。编号有空缺，按文件名前三位选择。注册检查和执行检查分别计数。
+[用例清单](cases.json) 目前包含 **109 个包的 109 条工作流**，每包取一个目标节点。目标镜像的 170 个工作流包中还有 61 个未纳入常规自动执行，部分需要特定模型、受控文件、外部服务、专用硬件或独占环境。编号有空缺，按文件名前三位选择。注册检查和执行检查分别计数。
 
 这些用例可发现启动漏装、同名节点被覆盖、执行异常、预览尺寸错误等问题。图像检查不比较像素，文本检查不要求全文相等。参数配置节点通过也不能证明其下游模型能完成推理。服务端采用新版节点包时，保留 `--no-deps` 安装方式。用例的资源要求如下。
 
@@ -22,20 +22,51 @@
 
 上表列出安装版本和执行前提。CPU 环境下 `122` 无法通过，需在部署后的 GPU 实例上单独验收。
 
-## 旧工作流和节点来源
+## ComfyUI 0.49 注册检查
 
-默认镜像安装 172 个包，包含 168 个工作流包和 4 个工具扩展。以下两个节点保留原来的 `class_type`、输入和输出顺序。
+[部署清单](inventories/deployment-170.json) 核对 **4,892 个自定义节点 ID，来自 171 个注册模块**。检查会比对 `/object_info` 返回的 `python_module`。缺少节点会报告 `missing`，同名节点被其他模块接管会报告 `provider_conflict`。文件名沿用早期编号，便于已有作业继续使用。
 
-| 工作流节点 | 当前注册来源 | 安装说明 |
-| --- | --- | --- |
-| `PainterI2V` | [PainterNodes 1.4.11](https://github.com/allenflux/comfyui-painternodes-offline) | 已包含图生视频节点。独立 PainterI2V 1.0.3 仅供未安装 PainterNodes 的环境使用。 |
-| `SimpleGenImageInterface` | [Extra API 0.1.3](https://github.com/allenflux/comfyui-extra-api-offline) | API Tools 1.1.9 保留 11 条 HTTP 路由，画布注册数为 0。单独安装 API Tools 的环境需补装 Extra API。 |
+| 检查范围 | 数量 | 计数方式 |
+| --- | ---: | --- |
+| Registry 工作流包 | 170 | 在 4,699 个原有 ID 上增加 192 个，共 4,891 个。每个 ID 只登记一个生效来源 |
+| Registry 工具扩展 | 4 | 没有画布节点，保留在[安装清单](inventories/offline-174.json)中，注册检查跳过空列表 |
+| Core 随附的独立模块 | 1 | `custom_nodes/websocket_image_save.py` 提供 `SaveImageWebsocket`，单独核对来源 `custom_nodes.websocket_image_save` |
 
-在 Jenkins 选择 `standard`，将 `INVENTORY_FILE` 设为 `inventories/deployment-170.json`，勾选 `REGISTRATION_ONLY` 即可检查 4,699 个节点 ID 的实际来源。文件名沿用早期编号。命令行等效检查如下。
+Core 内置的 `SplitImageChannels` 不在自定义节点统计内。`KJSplitImageChannels`、`LaMaInpainting`、`RES4LYFConditioningMultiply` 和 `WanBlockSwapLocal` 继续保留。若只检查 174 个 Registry 安装包，可以将 `--inventory` 设为 `inventories/offline-174.json`。
+
+在 Jenkins 选择 `standard`，将 `INVENTORY_FILE` 设为 `inventories/deployment-170.json` 并勾选 `REGISTRATION_ONLY`。命令行可运行同一检查。
 
 ```sh
 python3 -B check.py --inventory inventories/deployment-170.json --registration-only
 ```
+
+### 本次新增的 192 个 Registry 节点
+
+| 节点包 | 版本 | 新增 ID | 主要覆盖范围 |
+| --- | --- | ---: | --- |
+| `comfyui-jakeupgrade-offline` | 2.7.10 | 91 | 包括 `CM_FloatToInt JK`、`CM_IntToFloat JK` |
+| `comfyui-ycnodes-offline` | 1.0.6 | 27 | 图像处理和遮罩 |
+| `comfy-mtb-offline` | 0.5.15 | 25 | 包括 `Load Whisper (mtb)`、`Audio To Text (mtb)` |
+| `comfyui-mixlab-nodes-offline` | 0.47.1 | 20 | 音视频、语音和三维处理 |
+| `comfyui-art-venture-offline` | 1.1.16 | 8 | 加载器、适配器和采样器 |
+| `comfyui-controlnet-aux-offline` | 1.2.1 | 7 | 包括 `DWPreprocessor` 和姿态绘制 |
+| `comfyui-rmbg-offline` | 3.3.6 | 5 | 包括 `SAM3Segment` |
+| `comfyui-wanvideowrapper-offline` | 1.4.14 | 4 | FantasyPortrait |
+| `comfyui-painternodes-offline` | 1.4.12 | 2 | `PainterVideoCombine`、`PainterVideoCombine2` |
+| `comfyui-facefusionapi-node-offline` | 1.0.4 | 1 | `FacefusionAPINode` |
+| `comfyui_ultimatesdupscale-offline` | 1.7.6 | 1 | `UltimateSDUpscaleGuider` |
+| `scheduler-monitor-offline` | 1.0.6 | 1 | `SchedulerMonitorNode` |
+
+注册检查不会提交工作流，也不验证模型推理或外部服务。常规冒烟仍为 109 条工作流。执行 Whisper、SAM3、DWPose 或 FantasyPortrait 前请按对应包说明准备本地模型和运行依赖。说话人分离还需配置 Pyannote 或 NeMo。`FacefusionAPINode` 依赖外部接口，本地 `FaceFusionNode` 的用例只覆盖本地引擎。监控服务需单独配置和验证。
+
+## 旧工作流和节点来源
+
+以下两个节点保留原来的 `class_type`、输入和输出顺序。
+
+| 工作流节点 | 当前注册来源 | 安装说明 |
+| --- | --- | --- |
+| `PainterI2V` | [PainterNodes 1.4.12](https://github.com/allenflux/comfyui-painternodes-offline) | 已包含图生视频节点。独立 PainterI2V 1.0.3 仅供未安装 PainterNodes 的环境使用。 |
+| `SimpleGenImageInterface` | [Extra API 0.1.3](https://github.com/allenflux/comfyui-extra-api-offline) | API Tools 1.1.9 保留 11 条 HTTP 路由，画布注册数为 0。单独安装 API Tools 的环境需补装 Extra API。 |
 
 [旧工作流兼容性回归](examples/legacy-nodes/)可作为独立的 Jenkins 步骤运行。它核对两份旧 Painter 工作流中第 183 号节点的连线和输出、三种图片输入的 13 个接口输出以及 5 类异常后的恢复。使用真实 Wan VAE 时会额外验证 5 帧编码。
 
@@ -137,7 +168,9 @@ python3 -B reliability.py --mode vae --url "$COMFY_URL" --rounds 1 --reports rep
 
 [workflows](workflows/) 中的文件是 API 格式的节点图。新增用例时，请选用可重复生成的合成数据，让目标节点的输出实际连接到 `PreviewImage` 或 `PreviewAny`，并在 [cases.json](cases.json) 声明文件名、包名、目标和预览节点编号，以及尺寸或文本断言。提交前运行本地自检。
 
-若要覆盖没有安全执行用例的包，可在私有环境中用 `--inventory` 指定部署清单。该文件的 `packages` 数组中每项包含 `name` 和 `class_types`，后者为节点 ID 列表。仓库根目录若存在 `inventory.json`，其格式应为包名到节点 ID 列表的映射。显式清单优先，空列表会被跳过。提供清单后，`--only` 只筛选执行用例，注册检查仍覆盖清单中的全部非空项。当前版本使用 [deployment-170.json](inventories/deployment-170.json) 检查实际来源。[offline-172.json](inventories/offline-172.json) 记录安装包及静态提取结果，部分动态注册节点需查运行清单。[deployment-r3.json](inventories/deployment-r3.json) 保留旧的 169 个来源和 4,700 个 ID，供 R3 环境核对。
+若要覆盖没有安全执行用例的包，可在私有环境中用 `--inventory` 指定部署清单。该文件的 `packages` 数组中每项包含 `name` 和 `class_types`，后者为节点 ID 列表。仓库根目录若存在 `inventory.json`，其格式应为包名到节点 ID 列表的映射。显式清单优先，空列表会被跳过。提供清单后，`--only` 只筛选执行用例，注册检查仍覆盖清单中的全部非空项。
+
+[offline-172.json](inventories/offline-172.json) 保留旧版安装包的静态提取结果，部分动态注册节点未列出。[deployment-r3.json](inventories/deployment-r3.json) 保留旧的 169 个来源和 4,700 个 ID，供 R3 环境核对。
 
 ## 增强能力（缓存刷新、随机纹理图、OOM 边界保护与内存泄漏检测）
 
