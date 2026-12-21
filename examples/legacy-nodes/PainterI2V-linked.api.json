@@ -1,0 +1,119 @@
+{
+  "174": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+      "type": "wan"
+    }
+  },
+  "162": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "wan_2.1_vae.safetensors"
+    }
+  },
+  "97": {
+    "class_type": "EmptyImage",
+    "inputs": {
+      "width": 96,
+      "height": 64,
+      "batch_size": 1,
+      "color": 4617925
+    }
+  },
+  "176": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "174",
+        0
+      ],
+      "text": "A blue tile"
+    }
+  },
+  "160": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "174",
+        0
+      ],
+      "text": "blur"
+    }
+  },
+  "178": {
+    "class_type": "easy int",
+    "inputs": {
+      "value": 96
+    }
+  },
+  "179": {
+    "class_type": "easy int",
+    "inputs": {
+      "value": 64
+    }
+  },
+  "180": {
+    "class_type": "easy int",
+    "inputs": {
+      "value": 5
+    }
+  },
+  "183": {
+    "class_type": "PainterI2V",
+    "inputs": {
+      "positive": [
+        "176",
+        0
+      ],
+      "negative": [
+        "160",
+        0
+      ],
+      "vae": [
+        "162",
+        0
+      ],
+      "start_image": [
+        "97",
+        0
+      ],
+      "width": [
+        "178",
+        0
+      ],
+      "height": [
+        "179",
+        0
+      ],
+      "length": [
+        "180",
+        0
+      ],
+      "batch_size": 1,
+      "motion_amplitude": 1.2
+    }
+  },
+  "133": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "vae": [
+        "162",
+        0
+      ],
+      "samples": [
+        "183",
+        2
+      ]
+    }
+  },
+  "152": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "133",
+        0
+      ]
+    }
+  }
+}

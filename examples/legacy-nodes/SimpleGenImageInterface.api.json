@@ -1,0 +1,55 @@
+{
+  "22": {
+    "class_type": "SimpleGenImageInterface",
+    "inputs": {
+      "model": "none",
+      "prompt": "A blue tile",
+      "negative_prompt": "blur",
+      "width": 96,
+      "height": 64,
+      "seed": 41,
+      "steps": 20,
+      "cfg": 7.5,
+      "sampler_name": "euler",
+      "scheduler": "normal",
+      "denoise": 0.75,
+      "img2img_base64": "iVBORw0KGgoAAAANSUhEUgAAAGAAAABACAYAAADlNHIOAAAArElEQVR4nO3TMRHAIAAEQYg4JKEDU/GFjKPYNfDFzc+1/zPIfN00AjzAA2ICxASICRATICZATICYADEBYgLEBIgJEBMgJkBMgJgAMQFiAsQEiAkQEyAmQEyAmAAxAWICxASICRATICZATICYADEBYgLEBIgJEBMgJkBMgJgAMQFiAsQEiAkQEyAmQEyAmAAxAWICxASICRATICZATICYADEBYgLEBIgJEBNgtC5b0AKRoKUZLAAAAABJRU5ErkJggg=="
+    }
+  },
+  "23": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "22",
+        11
+      ]
+    }
+  },
+  "24": {
+    "class_type": "MaskToImage",
+    "inputs": {
+      "mask": [
+        "22",
+        12
+      ]
+    }
+  },
+  "25": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "24",
+        0
+      ]
+    }
+  },
+  "26": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "22",
+        1
+      ]
+    }
+  }
+}

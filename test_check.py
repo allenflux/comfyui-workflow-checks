@@ -241,20 +241,45 @@ class Runner(unittest.TestCase):
         inv_path = ROOT / "inventories" / "offline-172.json"
         self.assertTrue(inv_path.is_file())
         inv = check.load_inventory_file(inv_path)
-        self.assertEqual(len(inv), 170)
+        self.assertEqual(len(inv), 172)
         dep_path = ROOT / "inventories" / "deployment-170.json"
         self.assertTrue(dep_path.is_file())
         dep = check.load_inventory_file(dep_path)
         self.assertEqual(len(dep), 168)
-        for removed in ("comfyui-facefusionapi-node-offline", "scheduler-monitor-offline"):
+        self.assertEqual(sum(map(len, dep.values())), 4699)
+        self.assertEqual(len({node for ids in dep.values() for node in ids}), 4699)
+        self.assertEqual({name for name, ids in inv.items() if ids}, set(dep))
+        self.assertEqual(inv["comfyui-api-tools-offline"], [])
+        for inventory in (inv, dep):
+            for node, owner in (("PainterI2V", "comfyui-painternodes-offline"),
+                                ("SimpleGenImageInterface", "comfyui-extra-api-offline")):
+                self.assertEqual([name for name, ids in inventory.items() if node in ids], [owner])
+        for removed in ("comfyui-facefusionapi-node-offline", "scheduler-monitor-offline",
+                        "comfyui-painteri2v-offline"):
             self.assertNotIn(removed, inv)
             self.assertNotIn(removed, dep)
         for case in check.json_file(ROOT / "cases.json"):
             pkg = case["package"]
-            if pkg in dep:
-                graph = check.json_file(ROOT / "workflows" / case["file"])
-                cls = graph[case["target"]]["class_type"]
-                self.assertIn(cls, dep[pkg], f"{pkg} missing target {cls} in deployment-170.json")
+            self.assertIn(pkg, dep)
+            graph = check.json_file(ROOT / "workflows" / case["file"])
+            cls = graph[case["target"]]["class_type"]
+            self.assertIn(cls, dep[pkg], f"{pkg} missing target {cls} in deployment-170.json")
+
+    def test_legacy_node_previews(self):
+        path = ROOT / "examples" / "legacy-nodes"
+        for stem, linked, motion in (("PainterI2V", 4, 1.15), ("PainterI2V-linked", 7, 1.2)):
+            graph = check.json_file(path / (stem + ".api.json"))
+            case = dict(target="183", output="152", expect={"kind": "image"})
+            self.assertEqual(check.validate_graph(case, graph), "PainterI2V")
+            inputs = graph["183"]["inputs"]
+            self.assertEqual(inputs["motion_amplitude"], motion)
+            self.assertEqual(sum(isinstance(v, list) for v in inputs.values()), linked)
+            self.assertEqual(graph["133"]["inputs"]["samples"], ["183", 2])
+        graph = check.json_file(path / "SimpleGenImageInterface.api.json")
+        self.assertEqual(graph["22"]["class_type"], "SimpleGenImageInterface")
+        self.assertEqual(graph["23"]["inputs"]["images"], ["22", 11])
+        self.assertEqual(graph["24"]["inputs"]["mask"], ["22", 12])
+        self.assertEqual(graph["26"]["inputs"]["source"], ["22", 1])
 
     def test_audit_all_nodes_schema(self):
         ok_info = {

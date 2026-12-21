@@ -1,6 +1,6 @@
 {
-  "description": "Full 172 offline ComfyUI custom node package inventory (statically extracted NODE_CLASS_MAPPINGS).",
-  "package_count": 170,
+  "description": "172 image packages. Static class lists supplemented from the deployment inventory. Use deployment-170.json to check effective providers.",
+  "package_count": 172,
   "packages": [
     {
       "name": "10s-comfy-nodes-offline",
@@ -391,9 +391,7 @@
     },
     {
       "name": "comfyui-api-tools-offline",
-      "class_types": [
-        "SimpleGenImageInterface"
-      ]
+      "class_types": []
     },
     {
       "name": "comfyui-art-venture-offline",
@@ -1894,6 +1892,13 @@
       ]
     },
     {
+      "name": "comfyui-inpaint-cropandstitch-offline",
+      "class_types": [
+        "InpaintCropImproved",
+        "InpaintStitchImproved"
+      ]
+    },
+    {
       "name": "comfyui-inpaint-nodes-offline",
       "class_types": [
         "INPAINT_ApplyFooocusInpaint",
@@ -3221,12 +3226,6 @@
       ]
     },
     {
-      "name": "comfyui-painteri2v-offline",
-      "class_types": [
-        "PainterI2V"
-      ]
-    },
-    {
       "name": "comfyui-painterltxv2-offline",
       "class_types": [
         "PainterLTX2V",
@@ -3678,6 +3677,13 @@
         "LadaVideoDecensor",
         "LadaVideoDecensorPath",
         "LadaVideoDownloader"
+      ]
+    },
+    {
+      "name": "comfyui-video-subtitle-remover",
+      "class_types": [
+        "VSRRemoveSubtitles",
+        "VSRRemoveWatermark"
       ]
     },
     {
@@ -4253,6 +4259,14 @@
         "YC_SingleTextNode",
         "YC_textReplaceNode",
         "ycImageTilem"
+      ]
+    },
+    {
+      "name": "comfyui_ultimatesdupscale-offline",
+      "class_types": [
+        "UltimateSDUpscale",
+        "UltimateSDUpscaleCustomSample",
+        "UltimateSDUpscaleNoUpscale"
       ]
     },
     {
