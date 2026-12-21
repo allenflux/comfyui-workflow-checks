@@ -1,0 +1,22 @@
+{
+  "1": {
+    "class_type": "ChatterboxTTS",
+    "inputs": {
+      "text": "Hello, the sun is shining and the sky is blue.",
+      "language": "en (English)",
+      "exaggeration": 0.5,
+      "cfg_weight": 0.5,
+      "temperature": 0.8,
+      "seed": 42
+    }
+  },
+  "2": {
+    "class_type": "PreviewAudio",
+    "inputs": {
+      "audio": [
+        "1",
+        0
+      ]
+    }
+  }
+}

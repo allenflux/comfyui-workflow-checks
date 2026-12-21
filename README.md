@@ -65,10 +65,16 @@ python3 -B check.py --inventory inventories/deployment-170.json --registration-o
 
 | 版本与变更 | 核对内容 |
 | --- | --- |
-| [Chatterbox 1.1.0](https://github.com/allenflux/comfyui-for-chatterbox-offline/pull/1) | 使用小型替身检查注意力钩子、默认音色恢复和中断清理。完整合成需要模型及音频和水印依赖 |
+| [Chatterbox 1.1.1](https://github.com/allenflux/comfyui-for-chatterbox-offline/blob/main/OFFLINE-RUNTIME.md) | 默认音色合成、Perth 水印检测、Whisper 转写比对、显存回收与中断清理 |
 | [Qwen3-TTS 1.1.1](https://github.com/allenflux/comfyui-fl-qwen3tts-offline/pull/2) | 12 Hz 模型、编解码器、缓存提示张量和中断后的重新加载 |
 | [VoxCPM2 0.3.8](https://github.com/allenflux/comfyui-voxcpm2-offline/pull/1) | `force_offload`、自动复用、异常清理和临时 PCM WAV。真实权重测试只加载和卸载模型 |
 | [MTB 0.5.16](https://github.com/allenflux/comfy-mtb-offline/pull/1) | Whisper 解码长度、注意力掩码、分段转录与模型卸载 |
+
+### Chatterbox 完整合成检查
+
+可单独提交[中文示例](examples/Chatterbox-zh.api.json)或[英文示例](examples/Chatterbox-en.api.json)。工作流连接 `ChatterboxTTS` 和 `PreviewAudio`，使用默认音色，生成临时 FLAC。先按[离线说明](https://github.com/allenflux/comfyui-for-chatterbox-offline/blob/main/OFFLINE-RUNTIME.md)安装六份模型文件和 Perth 水印文件。
+
+检查任务完成状态及临时音频，预期为 24 kHz 单声道、非静音。需要检查水印与卸载时，可运行节点包内的 `tests/check_real_synthesis.py`。固定种子用于复测，跨设备的波形与时长可能不同。
 
 ## 旧工作流和节点来源
 

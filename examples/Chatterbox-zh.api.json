@@ -1,0 +1,22 @@
+{
+  "1": {
+    "class_type": "ChatterboxTTS",
+    "inputs": {
+      "text": "你好，今天天气很好，我们一起去公园散步吧。",
+      "language": "zh (Chinese)",
+      "exaggeration": 0.5,
+      "cfg_weight": 0.5,
+      "temperature": 0.8,
+      "seed": 1234
+    }
+  },
+  "2": {
+    "class_type": "PreviewAudio",
+    "inputs": {
+      "audio": [
+        "1",
+        0
+      ]
+    }
+  }
+}
